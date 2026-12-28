@@ -19,9 +19,12 @@ export interface SettingsState {
   reset: () => void;
 }
 
-/** Safe defaults: motion allowed, normal contrast, medium sensitivity. */
+/** Safe defaults: motion allowed (unless the OS prefers reduced), normal contrast, medium sensitivity. */
 const defaults = {
-  reduceMotion: false,
+  reduceMotion:
+    typeof window !== "undefined" &&
+    typeof window.matchMedia === "function" &&
+    window.matchMedia("(prefers-reduced-motion: reduce)").matches,
   highContrast: false,
   sensitivity: 1,
 };

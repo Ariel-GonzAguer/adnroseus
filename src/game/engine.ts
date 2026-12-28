@@ -7,7 +7,9 @@ import { buildLabMap, canWalkTo, type WorldMap } from "./map";
 import { angleOffset, distance } from "./geometry";
 import { OrganismManager, canAttackPlayer, markAttacked, KILL_SCORE } from "./organism";
 import { useGameStore } from "../stores/gameStore";
+import { useSettingsStore } from "../stores/settingsStore";
 import { RenderScene, type SpriteDraw } from "./render";
+import { externalInput } from "./touchInput";
 
 /** Player field of view. */
 export const FOV = Math.PI / 3;
@@ -45,6 +47,58 @@ export const MOUSE_SENSITIVITY = 0.0022;
  */
 export function shouldFire(shootCooldown: number, wantsShoot: boolean, ammo: number): boolean {
   return wantsShoot && shootCooldown === 0 && ammo > 0;
+}
+
+/**
+ * Next player direction from keyboard turn and mouse look, scaled by the
+ * user's sensitivity setting (0.5..2).
+ *
+ * @param dir Current direction in radians.
+ * @param turnLeft Whether the turn-left key is held.
+ * @param turnRight Whether the turn-right key is held.
+ * @param mouseDx Accumulated pointer movementX since last frame (0 = none).
+ * @param sens Sensitivity multiplier from settings.
+ * @param dt Frame delta in seconds.
+ * @returns New direction in radians.
+ *
+ * @example
+ * ```ts
+ * nextDir(0, false, true, 0, 1, 0.1) // 0.26: right turn at base speed
+ * nextDir(0, false, true, 0, 2, 0.1) // 0.52: doubled by sensitivity
+ * ```
+ */
+export function nextDir(
+  dir: number,
+  turnLeft: boolean,
+  turnRight: boolean,
+  mouseDx: number,
+  sens: number,
+  dt: number,
+): number {
+  let d = dir;
+  if (turnLeft) d -= TURN_SPEED * sens * dt;
+  if (turnRight) d += TURN_SPEED * sens * dt;
+  if (mouseDx !== 0) d += mouseDx * MOUSE_SENSITIVITY * sens;
+  return d;
+}
+
+/**
+ * Weapon feedback timers for a shot, honoring the reduce-motion setting.
+ *
+ * @param reduceMotion Whether the user disabled motion feedback.
+ * @param hits Organisms hit by the shot (0 = miss).
+ * @returns Timers in ms; 0 disables the effect. Muzzle always fires on shot,
+ *   hit marker only when something was hit.
+ *
+ * @example
+ * ```ts
+ * shotFeedback(false, 1) // { muzzle: 60, hit: 80 }
+ * shotFeedback(true, 1)  // { muzzle: 0, hit: 0 }: motion reduced
+ * ```
+ */
+export function shotFeedback(reduceMotion: boolean, hits: number): { muzzle: number; hit: number } {
+  if (reduceMotion) return { muzzle: 0, hit: 0 };
+  return { muzzle: MUZZLE_FLASH_MS, hit: hits > 0 ? HIT_MARKER_MS : 0 };
 }
 
 /** Player state kept out of the store: high-frequency render data. */
@@ -106,31 +160,32 @@ export class GameScene extends Phaser.Scene {
     this.draw();
   }
 
-  /** Keyboard movement/look + pointer-lock mouse look. */
+  /** Keyboard + touch movement/look, scaled by the user's sensitivity. */
   private handleInput(dt: number): void {
     const k = this.keys;
+    const sens = useSettingsStore.getState().sensitivity;
     let forward = 0;
     let strafe = 0;
     if (k.W.isDown || k.UP.isDown) forward += 1;
     if (k.S.isDown || k.DOWN.isDown) forward -= 1;
     if (k.A.isDown) strafe -= 1;
     if (k.D.isDown) strafe += 1;
-    if (k.LEFT.isDown) this.player.dir -= TURN_SPEED * dt;
-    if (k.RIGHT.isDown) this.player.dir += TURN_SPEED * dt;
+    // Touch joystick: screen y down = backwards.
+    forward -= externalInput.move.y;
+    strafe += externalInput.move.x;
 
     // Mouse look: Phaser accumulates pointer deltas while pointer is locked.
-    const pointer = this.input.activePointer;
-    const mx = pointer.movementX ?? 0;
-    if (mx !== 0) {
-      this.player.dir += mx * MOUSE_SENSITIVITY;
-      // Consume the delta so it does not repeat across frames.
-      pointer.movementX = 0;
-    }
+    const mx = this.input.activePointer.movementX ?? 0;
+    if (mx !== 0) this.input.activePointer.movementX = 0; // consume: no repeats
 
-    if (forward !== 0 || strafe !== 0) {
-      const len = Math.hypot(forward, strafe);
-      const f = forward / len;
-      const s = strafe / len;
+    this.player.dir = nextDir(this.player.dir, k.LEFT.isDown, k.RIGHT.isDown, mx, sens, dt);
+
+    // Clamp the combined vector to length 1 (no diagonal speed-up).
+    const len = Math.hypot(forward, strafe);
+    if (len > 0) {
+      const norm = len > 1 ? 1 / len : 1;
+      const f = forward * norm;
+      const s = strafe * norm;
       const vx = (Math.cos(this.player.dir) * f - Math.sin(this.player.dir) * s) * MOVE_SPEED * dt;
       const vy = (Math.sin(this.player.dir) * f + Math.cos(this.player.dir) * s) * MOVE_SPEED * dt;
       this.tryMove(vx, vy);
@@ -160,17 +215,19 @@ export class GameScene extends Phaser.Scene {
     }
   }
 
-  /** Shooting: cooldown + ammo + cone damage via the manager. */
+  /** Shooting: cooldown + ammo (keyboard Space or touch button) via the manager. */
   private handleShooting(dtMs: number): void {
     this.shootCooldown = Math.max(0, this.shootCooldown - dtMs);
-    if (!shouldFire(this.shootCooldown, this.keys.SPACE.isDown, useGameStore.getState().ammo)) {
+    const wantsShoot = this.keys.SPACE.isDown || externalInput.fire;
+    if (!shouldFire(this.shootCooldown, wantsShoot, useGameStore.getState().ammo)) {
       return;
     }
     if (!useGameStore.getState().spendAmmo()) return; // safety gate (never negative)
     this.shootCooldown = SHOOT_COOLDOWN;
-    this.muzzleFlashTime = MUZZLE_FLASH_MS;
     const hits = this.manager.applyShot(this.player.pos, this.player.dir, FOV, SHOOT_DAMAGE);
-    if (hits > 0) this.hitMarkerTime = HIT_MARKER_MS;
+    const fb = shotFeedback(useSettingsStore.getState().reduceMotion, hits);
+    if (fb.muzzle > 0) this.muzzleFlashTime = fb.muzzle;
+    if (fb.hit > 0) this.hitMarkerTime = fb.hit;
   }
 
   /** Draws the world: walls + organism sprites + weapon feedback. */

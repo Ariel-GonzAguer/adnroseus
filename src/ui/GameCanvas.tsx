@@ -3,9 +3,10 @@
  * HUD overlay. The game itself never touches React state except via the
  * Zustand stores, so the two layers stay decoupled.
  */
-import { useEffect, useRef } from "react";
+import { useEffect, useRef, useState } from "react";
 import Phaser from "phaser";
 import { GameScene } from "../game/engine";
+import { isTouchDevice } from "../game/touchInput";
 import { useGameStore } from "../stores/gameStore";
 
 /**
@@ -71,13 +72,18 @@ export function Hud() {
   const ammo = useGameStore((s) => s.ammo);
   const score = useGameStore((s) => s.score);
   const wave = useGameStore((s) => s.wave);
+  const [touch] = useState(isTouchDevice);
 
   const lifePct = Math.round((life / maxLife) * 100);
   const critical = lifePct <= 30;
 
   return (
     <div
-      className="pointer-events-none absolute inset-0 flex flex-col justify-between p-4 font-mono text-zinc-100"
+      className="pointer-events-none absolute inset-0 flex flex-col justify-between font-mono text-zinc-100"
+      style={{
+        padding:
+          "calc(1rem + env(safe-area-inset-top, 0px)) calc(1rem + env(safe-area-inset-right, 0px)) calc(1rem + env(safe-area-inset-bottom, 0px)) calc(1rem + env(safe-area-inset-left, 0px))",
+      }}
       data-testid="hud"
     >
       <div className="flex items-start justify-between">
@@ -107,12 +113,15 @@ export function Hud() {
           <p className="text-xs uppercase tracking-widest text-zinc-400">Ammo</p>
           <p className="text-2xl font-bold">{ammo}</p>
         </div>
-        {/* Accessible crosshair: not focusable, decorative. */}
-        <div aria-hidden="true" className="relative h-8 w-8 self-center">
-          <span className="absolute left-1/2 top-0 h-8 w-0.5 -translate-x-1/2 bg-zinc-300/70" />
-          <span className="absolute top-1/2 left-0 h-0.5 w-8 -translate-y-1/2 bg-zinc-300/70" />
-        </div>
-        <p className="text-xs text-zinc-400">WASD move · mouse turn · Space shoot</p>
+        {!touch && <p className="text-xs text-zinc-400">WASD move · mouse turn · Space shoot</p>}
+      </div>
+      {/* Accessible crosshair: decorative, pinned to the exact screen center. */}
+      <div
+        aria-hidden="true"
+        className="absolute top-1/2 left-1/2 h-8 w-8 -translate-x-1/2 -translate-y-1/2"
+      >
+        <span className="absolute top-0 left-1/2 h-8 w-0.5 -translate-x-1/2 bg-zinc-300/70" />
+        <span className="absolute top-1/2 left-0 h-0.5 w-8 -translate-y-1/2 bg-zinc-300/70" />
       </div>
     </div>
   );

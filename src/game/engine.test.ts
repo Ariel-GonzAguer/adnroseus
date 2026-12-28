@@ -25,7 +25,8 @@ if (w.CanvasRenderingContext2D === undefined) {
   w.CanvasRenderingContext2D = createCanvas(1, 1).getContext("2d").constructor;
 }
 // Imported AFTER the global is in place.
-const { shouldFire, SHOOT_COOLDOWN } = await import("./engine");
+const { shouldFire, SHOOT_COOLDOWN, nextDir, shotFeedback, MUZZLE_FLASH_MS, HIT_MARKER_MS } =
+  await import("./engine");
 
 describe("createOrganism", () => {
   it("derives stats from DNA and starts at full life", () => {
@@ -227,6 +228,37 @@ describe("shoot cooldown gate", () => {
 
   it("uses a cooldown of at least 250 ms", () => {
     expect(SHOOT_COOLDOWN).toBeGreaterThanOrEqual(250);
+  });
+});
+
+describe("settings → engine wiring", () => {
+  it("sensitivity scales keyboard turn speed (nextDir, used by handleInput)", () => {
+    const dt = 0.1;
+    const base = nextDir(0, false, true, 0, 1, dt);
+    expect(base).toBeCloseTo(0.26, 6); // TURN_SPEED * dt
+    expect(nextDir(0, false, true, 0, 2, dt)).toBeCloseTo(base * 2, 6); // doubled
+    expect(nextDir(0, false, true, 0, 0.5, dt)).toBeCloseTo(base / 2, 6); // halved
+  });
+
+  it("sensitivity scales mouse look (nextDir with mouseDx)", () => {
+    const base = nextDir(0, false, false, 100, 1, 0);
+    expect(base).toBeCloseTo(0.22, 6); // 100 px * MOUSE_SENSITIVITY
+    expect(nextDir(0, false, false, 100, 2, 0)).toBeCloseTo(base * 2, 6);
+  });
+
+  it("turn direction is signed (left negative, right positive)", () => {
+    expect(nextDir(0, true, false, 0, 1, 0.1)).toBeLessThan(0);
+    expect(nextDir(0, false, true, 0, 1, 0.1)).toBeGreaterThan(0);
+  });
+
+  it("reduceMotion suppresses muzzle flash and hit marker (shotFeedback)", () => {
+    expect(shotFeedback(true, 1)).toEqual({ muzzle: 0, hit: 0 });
+    expect(shotFeedback(true, 0)).toEqual({ muzzle: 0, hit: 0 });
+  });
+
+  it("with motion allowed, a shot flashes the muzzle and marks hits only", () => {
+    expect(shotFeedback(false, 2)).toEqual({ muzzle: MUZZLE_FLASH_MS, hit: HIT_MARKER_MS });
+    expect(shotFeedback(false, 0)).toEqual({ muzzle: MUZZLE_FLASH_MS, hit: 0 });
   });
 });
 

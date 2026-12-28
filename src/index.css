@@ -1,1 +1,24 @@
 @import "tailwindcss";
+
+/* High-contrast accessibility mode: brighter text, borders and backdrops
+   over the dark UI. Selector-per-utility keeps Tailwind untouched. */
+.high-contrast .text-zinc-400 {
+  color: #e4e4e7;
+}
+.high-contrast .text-zinc-100 {
+  color: #ffffff;
+}
+.high-contrast .border-zinc-500 {
+  border-color: #d4d4d8;
+}
+.high-contrast .bg-zinc-950\/95 {
+  background-color: #101012;
+}
+
+/* Reduce-motion accessibility mode: no CSS transitions or animations. */
+.reduce-motion *,
+.reduce-motion *::before,
+.reduce-motion *::after {
+  transition: none !important;
+  animation: none !important;
+}

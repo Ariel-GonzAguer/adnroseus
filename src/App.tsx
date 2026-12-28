@@ -1,9 +1,16 @@
 /**
- * Root page: renders the game canvas + HUD when a run is active, or the
- * menu placeholder otherwise. Full menus arrive in Phase 3.
+ * Root page: routes game phases to menus and the game canvas. Menus are
+ * accessible overlays; Escape toggles pause; finishing a run auto-saves the
+ * score to the local leaderboard.
  */
+import { useEffect, useState } from "react";
 import { GameCanvas } from "./ui/GameCanvas";
+import { GameOverMenu, PauseMenu, StartMenu } from "./ui/menus";
+import { SettingsMenu } from "./ui/SettingsMenu";
+import { TouchControls } from "./ui/TouchControls";
 import { useGameStore } from "./stores/gameStore";
+import { useScoresStore } from "./stores/scoresStore";
+import { useSettingsStore } from "./stores/settingsStore";
 
 /**
  * Root component of the app.
@@ -15,25 +22,55 @@ import { useGameStore } from "./stores/gameStore";
  */
 function App() {
   const phase = useGameStore((s) => s.phase);
+  const score = useGameStore((s) => s.score);
+  const wave = useGameStore((s) => s.wave);
+  const highContrast = useSettingsStore((s) => s.highContrast);
+  const reduceMotion = useSettingsStore((s) => s.reduceMotion);
+  const [settingsOpen, setSettingsOpen] = useState(false);
 
-  if (phase !== "menu") {
-    return <GameCanvas />;
-  }
+  // Escape: pause while playing; close settings first, then resume from pause.
+  useEffect(() => {
+    function onKeyDown(e: KeyboardEvent) {
+      if (e.key !== "Escape") return;
+      const store = useGameStore.getState();
+      if (settingsOpen) {
+        setSettingsOpen(false);
+      } else if (store.phase === "playing") {
+        store.pause();
+      } else if (store.phase === "paused") {
+        store.resume();
+      }
+    }
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, [settingsOpen]);
+
+  // Auto-save the finished run to the local leaderboard (once per run).
+  useEffect(() => {
+    if (phase !== "gameOver") return;
+    useScoresStore.getState().addEntry({ score, wave });
+  }, [phase, score, wave]);
+
+  const openSettings = () => setSettingsOpen(true);
+  const closeSettings = () => setSettingsOpen(false);
+
+  const menus =
+    phase === "menu" ? (
+      <StartMenu onOpenSettings={openSettings} />
+    ) : phase === "paused" ? (
+      <PauseMenu onOpenSettings={openSettings} />
+    ) : phase === "gameOver" ? (
+      <GameOverMenu onOpenSettings={openSettings} />
+    ) : null;
 
   return (
-    <main className="flex min-h-dvh flex-col items-center justify-center gap-6 bg-zinc-950 p-6 text-zinc-100">
-      <h1 className="text-4xl font-bold tracking-tight">ADN</h1>
-      <p className="max-w-md text-center text-zinc-400">
-        Un shooter tipo Doom donde los organismos mutan al recibir daño.
-      </p>
-      <button
-        type="button"
-        onClick={() => useGameStore.getState().start()}
-        className="rounded-md bg-red-600 px-8 py-3 font-bold text-white transition-colors hover:bg-red-500 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-red-400"
-      >
-        Start
-      </button>
-      <p className="text-xs text-zinc-600">WASD move · mouse turn · Space shoot</p>
+    <main
+      className={`relative h-dvh w-full overflow-hidden bg-black ${highContrast ? "high-contrast" : ""} ${reduceMotion ? "reduce-motion" : ""}`}
+    >
+      {phase !== "menu" && <GameCanvas />}
+      {phase === "playing" && <TouchControls />}
+      {menus}
+      {settingsOpen && <SettingsMenu onClose={closeSettings} />}
     </main>
   );
 }

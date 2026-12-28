@@ -1,10 +1,81 @@
-import { render, screen } from "@testing-library/react";
-import { describe, expect, it } from "vitest";
-import App from "../App";
+import { render, screen, fireEvent } from "@testing-library/react";
+import { beforeEach, describe, expect, it } from "vitest";
+import { createCanvas } from "@napi-rs/canvas";
 
-describe("App", () => {
-  it("renders the root page title", () => {
+/**
+ * Phaser checks `window.CanvasRenderingContext2D` when the module loads
+ * (jsdom 31 + @napi-rs/canvas give a working getContext but not the global
+ * class), so expose it before importing anything that pulls Phaser.
+ */
+const w = window as unknown as Record<string, unknown>;
+if (w.CanvasRenderingContext2D === undefined) {
+  w.CanvasRenderingContext2D = createCanvas(1, 1).getContext("2d").constructor;
+}
+
+// Imported AFTER the global is in place: App statically imports GameCanvas.
+const App = (await import("../App")).default;
+const { useGameStore } = await import("../stores/gameStore");
+const { useScoresStore } = await import("../stores/scoresStore");
+const { useSettingsStore } = await import("../stores/settingsStore");
+
+describe("App phase routing and accessibility", () => {
+  beforeEach(() => {
+    localStorage.clear();
+    useScoresStore.getState().clear();
+    useSettingsStore.getState().reset();
+    useGameStore.setState({ phase: "menu", life: 100, maxLife: 100, ammo: 50, score: 0, wave: 1 });
+  });
+
+  it("renders the start menu with title and Start button", () => {
     render(<App />);
-    expect(screen.getByRole("heading", { name: "ADN" })).toBeInTheDocument();
+    expect(screen.getByRole("dialog")).toBeInTheDocument();
+    expect(screen.getByText("ADN")).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Start" })).toBeInTheDocument();
+  });
+
+  it("starts the game with the Start button", async () => {
+    render(<App />);
+    fireEvent.click(screen.getByRole("button", { name: "Start" }));
+    expect(useGameStore.getState().phase).toBe("playing");
+  });
+
+  it("pauses with Escape and resumes with Escape", () => {
+    render(<App />);
+    useGameStore.setState({ phase: "playing" });
+    expect(screen.queryByText("Pausa")).not.toBeInTheDocument(); // no pause menu yet
+
+    fireEvent(window, new window.KeyboardEvent("keydown", { key: "Escape" }));
+    expect(useGameStore.getState().phase).toBe("paused");
+    expect(screen.getByText("Pausa")).toBeInTheDocument();
+
+    fireEvent(window, new window.KeyboardEvent("keydown", { key: "Escape" }));
+    expect(useGameStore.getState().phase).toBe("playing");
+  });
+
+  it("auto-saves the score to the leaderboard on game over", () => {
+    useGameStore.setState({ phase: "gameOver", score: 350, wave: 3 });
+    render(<App />);
+    expect(screen.getAllByText("Game over").length).toBeGreaterThan(0);
+    expect(useScoresStore.getState().entries.some((e) => e.score === 350 && e.wave === 3)).toBe(
+      true,
+    );
+  });
+
+  it("applies high-contrast and reduce-motion classes from settings", () => {
+    useSettingsStore.setState({ highContrast: true, reduceMotion: true });
+    const { container } = render(<App />);
+    const main = container.querySelector("main");
+    expect(main?.classList.contains("high-contrast")).toBe(true);
+    expect(main?.classList.contains("reduce-motion")).toBe(true);
+  });
+
+  it("traps Tab focus inside the pause menu (last wraps to first)", () => {
+    useGameStore.setState({ phase: "paused" });
+    render(<App />);
+    const dialog = screen.getByRole("dialog");
+    const buttons = [...dialog.querySelectorAll("button")];
+    buttons[buttons.length - 1].focus(); // "Menú principal"
+    fireEvent.keyDown(document.activeElement!, { key: "Tab" });
+    expect(document.activeElement).toBe(buttons[0]); // "Reanudar"
   });
 });
