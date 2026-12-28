@@ -1,0 +1,195 @@
+/**
+ * Game engine facade: player state, input, shooting and rendering. Pure
+ * helpers live in `geometry.ts` / `organism.ts`; the Phaser glue is here.
+ */
+import Phaser from "phaser";
+import { buildLabMap, canWalkTo, type WorldMap } from "./map";
+import { angleOffset, distance } from "./geometry";
+import { OrganismManager, canAttackPlayer, markAttacked, KILL_SCORE } from "./organism";
+import { useGameStore } from "../stores/gameStore";
+import { RenderScene, type SpriteDraw } from "./render";
+
+/** Player field of view. */
+export const FOV = Math.PI / 3;
+/** Player collision radius in grid units. */
+export const PLAYER_RADIUS = 0.25;
+/** Player movement speed (grid units per second). */
+export const MOVE_SPEED = 3.2;
+/** Rotation speed with keyboard (rad/s). */
+export const TURN_SPEED = 2.6;
+/** Weapon cooldown in ms. */
+export const SHOOT_COOLDOWN = 250;
+/** Damage per shot. */
+export const SHOOT_DAMAGE = 12;
+/** Muzzle flash duration in ms. */
+export const MUZZLE_FLASH_MS = 60;
+/** Hit marker duration in ms. */
+export const HIT_MARKER_MS = 80;
+/** Mouse look sensitivity (radians per pixel of movementX). */
+export const MOUSE_SENSITIVITY = 0.0022;
+
+/**
+ * Whether the weapon fires this frame: intent + expired cooldown + ammo.
+ *
+ * @param shootCooldown Remaining cooldown in ms (0 = ready).
+ * @param wantsShoot Whether the fire key is held.
+ * @param ammo Current ammo count.
+ * @returns True when a shot should be attempted.
+ *
+ * @example
+ * ```ts
+ * shouldFire(0, true, 10) // true
+ * shouldFire(120, true, 10) // false: still cooling down
+ * shouldFire(0, true, 0) // false: no ammo
+ * ```
+ */
+export function shouldFire(shootCooldown: number, wantsShoot: boolean, ammo: number): boolean {
+  return wantsShoot && shootCooldown === 0 && ammo > 0;
+}
+
+/** Player state kept out of the store: high-frequency render data. */
+export interface PlayerState {
+  pos: { x: number; y: number };
+  dir: number;
+}
+
+/**
+ * The Phaser scene that ties input, engine logic and rendering together.
+ */
+export class GameScene extends Phaser.Scene {
+  private map: WorldMap = buildLabMap();
+  private worldRenderer!: RenderScene;
+  private manager!: OrganismManager;
+  private player: PlayerState = { pos: { x: 2.5, y: 2.5 }, dir: 0 };
+  private shootCooldown = 0;
+  private keys!: Record<string, Phaser.Input.Keyboard.Key>;
+  private muzzleFlashTime = 0;
+  private hitMarkerTime = 0;
+
+  constructor() {
+    super("game");
+  }
+
+  /** Phaser lifecycle: set up input, renderer and the first wave. */
+  create(): void {
+    this.worldRenderer = new RenderScene(this);
+    this.manager = new OrganismManager(this.map, () => {
+      const store = useGameStore.getState();
+      store.addScore(KILL_SCORE);
+      if (this.manager.alive === 0) {
+        this.manager.spawnWave();
+        store.setWave(this.manager.wave);
+      }
+    });
+    this.keys = this.input.keyboard!.addKeys("W,A,S,D,UP,DOWN,LEFT,RIGHT,SPACE") as Record<
+      string,
+      Phaser.Input.Keyboard.Key
+    >;
+    this.manager.spawnWave();
+    const store = useGameStore.getState();
+    if (store.phase !== "playing") store.start();
+    store.setWave(this.manager.wave);
+  }
+
+  /** Phaser lifecycle: per-frame update. */
+  update(_time: number, delta: number): void {
+    const store = useGameStore.getState();
+    if (store.phase !== "playing") {
+      this.draw();
+      return;
+    }
+    const dt = delta / 1000;
+    this.handleInput(dt);
+    this.manager.update(this.player.pos, dt);
+    this.updateContactDamage();
+    this.handleShooting(delta);
+    this.draw();
+  }
+
+  /** Keyboard movement/look + pointer-lock mouse look. */
+  private handleInput(dt: number): void {
+    const k = this.keys;
+    let forward = 0;
+    let strafe = 0;
+    if (k.W.isDown || k.UP.isDown) forward += 1;
+    if (k.S.isDown || k.DOWN.isDown) forward -= 1;
+    if (k.A.isDown) strafe -= 1;
+    if (k.D.isDown) strafe += 1;
+    if (k.LEFT.isDown) this.player.dir -= TURN_SPEED * dt;
+    if (k.RIGHT.isDown) this.player.dir += TURN_SPEED * dt;
+
+    // Mouse look: Phaser accumulates pointer deltas while pointer is locked.
+    const pointer = this.input.activePointer;
+    const mx = pointer.movementX ?? 0;
+    if (mx !== 0) {
+      this.player.dir += mx * MOUSE_SENSITIVITY;
+      // Consume the delta so it does not repeat across frames.
+      pointer.movementX = 0;
+    }
+
+    if (forward !== 0 || strafe !== 0) {
+      const len = Math.hypot(forward, strafe);
+      const f = forward / len;
+      const s = strafe / len;
+      const vx = (Math.cos(this.player.dir) * f - Math.sin(this.player.dir) * s) * MOVE_SPEED * dt;
+      const vy = (Math.sin(this.player.dir) * f + Math.cos(this.player.dir) * s) * MOVE_SPEED * dt;
+      this.tryMove(vx, vy);
+    }
+  }
+  /** Moves the player with wall collisions (axis-separated). */
+  private tryMove(vx: number, vy: number): void {
+    const { x, y } = this.player.pos;
+    const nx = x + vx;
+    const ny = y + vy;
+    if (canWalkTo(this.map, nx, y, PLAYER_RADIUS)) {
+      this.player.pos.x = nx;
+    }
+    if (canWalkTo(this.map, x, ny, PLAYER_RADIUS)) {
+      this.player.pos.y = ny;
+    }
+  }
+
+  /** Applies contact damage from organisms in attack range. */
+  private updateContactDamage(): void {
+    const store = useGameStore.getState();
+    for (const org of this.manager.all) {
+      if (canAttackPlayer(org, this.player.pos)) {
+        store.takeDamage(org.stats.damage);
+        markAttacked(org);
+      }
+    }
+  }
+
+  /** Shooting: cooldown + ammo + cone damage via the manager. */
+  private handleShooting(dtMs: number): void {
+    this.shootCooldown = Math.max(0, this.shootCooldown - dtMs);
+    if (!shouldFire(this.shootCooldown, this.keys.SPACE.isDown, useGameStore.getState().ammo)) {
+      return;
+    }
+    if (!useGameStore.getState().spendAmmo()) return; // safety gate (never negative)
+    this.shootCooldown = SHOOT_COOLDOWN;
+    this.muzzleFlashTime = MUZZLE_FLASH_MS;
+    const hits = this.manager.applyShot(this.player.pos, this.player.dir, FOV, SHOOT_DAMAGE);
+    if (hits > 0) this.hitMarkerTime = HIT_MARKER_MS;
+  }
+
+  /** Draws the world: walls + organism sprites + weapon feedback. */
+  private draw(): void {
+    const sprites: SpriteDraw[] = this.manager.all
+      .filter((o) => o.state !== "dead")
+      .map((o) => {
+        const dist = distance(o.pos, this.player.pos);
+        return {
+          angleOffset: angleOffset(this.player.dir, this.player.pos, o.pos),
+          dist,
+          color: 0x88cc44,
+          alpha: Math.min(1, 1.2 - dist / 12),
+          size: 0.9,
+        };
+      });
+    this.worldRenderer.drawWorld(this.player, sprites);
+    this.worldRenderer.drawFeedback(this.muzzleFlashTime > 0, this.hitMarkerTime > 0);
+    this.muzzleFlashTime = Math.max(0, this.muzzleFlashTime - 16);
+    this.hitMarkerTime = Math.max(0, this.hitMarkerTime - 16);
+  }
+}

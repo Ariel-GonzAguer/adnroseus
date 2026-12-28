@@ -14,6 +14,8 @@ export interface GameState {
   ammo: number;
   /** Score of the current run. */
   score: number;
+  /** Current wave number, starting at 1. */
+  wave: number;
   /** Start a new run from the menu or game-over screen. */
   start: () => void;
   /** Pause while playing. No-op in other phases. */
@@ -34,6 +36,8 @@ export interface GameState {
   addAmmo: (amount: number) => void;
   /** Add points to the score. */
   addScore: (points: number) => void;
+  /** Set the current wave number (called by the engine on wave change). */
+  setWave: (wave: number) => void;
 }
 
 /** Initial values of a run. */
@@ -42,6 +46,7 @@ const INITIAL = {
   maxLife: 100,
   ammo: 50,
   score: 0,
+  wave: 1,
 } as const;
 
 /** Legal phase transitions: from -> allowed destinations. */
@@ -132,6 +137,12 @@ export const useGameStore = create<GameState>((set, get) => {
       const { phase, score } = get();
       if (phase !== "playing" || points <= 0) return;
       set({ score: score + points });
+    },
+
+    setWave: (wave) => {
+      const { phase, wave: current } = get();
+      if (phase !== "playing" || wave === current) return;
+      set({ wave: Math.max(1, wave) });
     },
   };
 });

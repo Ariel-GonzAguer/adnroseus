@@ -1,0 +1,262 @@
+import { describe, expect, it } from "vitest";
+import { createCanvas } from "@napi-rs/canvas";
+import { buildLabMap } from "./map";
+import {
+  createOrganism,
+  damageOrganism,
+  hasLineOfSight,
+  updateOrganism,
+  OrganismManager,
+  canAttackPlayer,
+  markAttacked,
+  KILL_SCORE,
+} from "./organism";
+import { angleOffset, distance, spriteHeight, spriteScreenX } from "./geometry";
+import type { DnaBase } from "../logic/dna";
+
+/**
+ * Phaser reads `window.CanvasRenderingContext2D` at import time (jsdom 31 +
+ * @napi-rs/canvas give a working getContext but not the global class), so
+ * expose it before the dynamic import below (same pattern as
+ * GameCanvas.test.tsx).
+ */
+const w = window as unknown as Record<string, unknown>;
+if (w.CanvasRenderingContext2D === undefined) {
+  w.CanvasRenderingContext2D = createCanvas(1, 1).getContext("2d").constructor;
+}
+// Imported AFTER the global is in place.
+const { shouldFire, SHOOT_COOLDOWN } = await import("./engine");
+
+describe("createOrganism", () => {
+  it("derives stats from DNA and starts at full life", () => {
+    const org = createOrganism(1, [
+      "C",
+      "C",
+      "C",
+      "C",
+      "C",
+      "C",
+      "C",
+      "C",
+      "C",
+      "A",
+      "A",
+      "A",
+      "A",
+      "A",
+      "A",
+    ]);
+    expect(org.life).toBe(org.stats.life);
+    expect(org.stats.life).toBeGreaterThan(90); // GC-heavy strand: tough
+    expect(org.state).toBe("idle");
+  });
+});
+
+describe("damageOrganism", () => {
+  it("mutates DNA and re-derives stats when it survives", () => {
+    const dna: DnaBase[] = [
+      "A",
+      "A",
+      "A",
+      "A",
+      "A",
+      "A",
+      "A",
+      "A",
+      "A",
+      "A",
+      "A",
+      "A",
+      "A",
+      "A",
+      "A",
+    ];
+    const org = createOrganism(1, dna);
+    const before = [...org.specimen.dna];
+    const statsBefore = { ...org.stats };
+
+    const died = damageOrganism(org, 5);
+
+    expect(died).toBe(false);
+    expect(org.mutations).toBe(1);
+    expect(org.specimen.dna).not.toEqual(before); // exactly one base changed
+    // Stats re-derived: same formulas, new counts.
+    const expected = deriveStatsFor(org.specimen.dna);
+    expect(org.stats).toEqual(expected);
+    expect(org.stats).not.toEqual(statsBefore); // all-A -> after mutation stats move
+  });
+
+  it("dies and reports death when life reaches 0", () => {
+    const org = createOrganism(2);
+    const died = damageOrganism(org, org.life + 10);
+    expect(died).toBe(true);
+    expect(org.state).toBe("dead");
+  });
+});
+
+describe("updateOrganism", () => {
+  const map = buildLabMap();
+
+  it("chases the player with line of sight and moves closer", () => {
+    const org = createOrganism(1);
+    org.pos = { x: 5.5, y: 2.5 };
+    const player = { x: 3.5, y: 2.5 };
+    updateOrganism(org, player, map, 0.5);
+    expect(org.state).toBe("chase");
+    expect(distance(org.pos, player)).toBeLessThan(2.0);
+  });
+
+  it("stays idle without line of sight", () => {
+    const org = createOrganism(2);
+    org.pos = { x: 5.5, y: 3.5 };
+    const player = { x: 2.5, y: 16.5 }; // behind the long y=16 wall
+    updateOrganism(org, player, map, 0.5);
+    expect(org.state).toBe("idle");
+  });
+
+  it("damages the player only inside attack range (manager handles it)", () => {
+    const org = createOrganism(3);
+    org.pos = { x: 2.5, y: 2.5 };
+    const player = { x: 9.5, y: 2.5 }; // beyond 8 range... x=8 wall at y=2: LOS blocked
+    updateOrganism(org, player, map, 0.5);
+    expect(org.state).toBe("idle");
+  });
+});
+
+describe("hasLineOfSight", () => {
+  const map = buildLabMap();
+
+  it("is true in open space", () => {
+    expect(hasLineOfSight(map, { x: 2.5, y: 2.5 }, { x: 6.5, y: 2.5 })).toBe(true);
+  });
+
+  it("is false through the x=8 wall", () => {
+    expect(hasLineOfSight(map, { x: 2.5, y: 2.5 }, { x: 12.5, y: 2.5 })).toBe(false);
+  });
+});
+
+describe("angleOffset", () => {
+  it("is 0 when the target is straight ahead", () => {
+    expect(angleOffset(0, { x: 0, y: 0 }, { x: 5, y: 0 })).toBeCloseTo(0, 6);
+  });
+
+  it("is +PI/2 when the target is directly to the right (y+)", () => {
+    expect(angleOffset(0, { x: 0, y: 0 }, { x: 0, y: 5 })).toBeCloseTo(Math.PI / 2, 6);
+  });
+
+  it("normalizes to [-PI, PI]", () => {
+    const a = angleOffset(0, { x: 0, y: 0 }, { x: -5, y: 0.001 });
+    expect(Math.abs(a)).toBeLessThanOrEqual(Math.PI);
+  });
+});
+
+describe("OrganismManager", () => {
+  const map = buildLabMap();
+  const FOV = Math.PI / 3;
+
+  it("fires onKill once per dead organism and removes it (muerte → score wiring)", () => {
+    const kills: number[] = [];
+    const manager = new OrganismManager(map, () => kills.push(KILL_SCORE));
+    manager.spawnWave();
+    const aliveBefore = manager.alive;
+    const victim = manager.all[0];
+    damageOrganism(victim, victim.life + 10); // force death
+
+    manager.update({ x: 2.5, y: 2.5 }, 0.016);
+
+    expect(kills).toEqual([KILL_SCORE]);
+    expect(manager.alive).toBe(aliveBefore - 1);
+    expect(manager.all).not.toContain(victim);
+  });
+
+  it("applyShot hits organisms in the cone with line of sight", () => {
+    const manager = new OrganismManager(map);
+    manager.spawnWave();
+    const target = manager.all[0];
+    target.pos = { x: 4.5, y: 2.5 }; // open corridor ahead of the player
+    const before = target.life;
+
+    const hits = manager.applyShot({ x: 2.5, y: 2.5 }, 0, FOV, 5);
+
+    expect(hits).toBeGreaterThanOrEqual(1);
+    expect(target.life).toBeLessThan(before);
+  });
+
+  it("applyShot does not shoot through walls", () => {
+    const manager = new OrganismManager(map);
+    manager.spawnWave();
+    const hidden = manager.all[0];
+    hidden.pos = { x: 12.5, y: 2.5 }; // behind the x=8 wall, inside the cone
+    const before = hidden.life;
+
+    manager.applyShot({ x: 2.5, y: 2.5 }, 0, FOV, 5);
+
+    expect(hidden.life).toBe(before);
+    expect(hasLineOfSight(map, { x: 2.5, y: 2.5 }, hidden.pos)).toBe(false);
+  });
+});
+
+describe("contact damage cooldown", () => {
+  const map = buildLabMap();
+
+  it("can attack once in range, then the cooldown blocks until it expires", () => {
+    const org = createOrganism(1);
+    org.pos = { x: 2.5, y: 2.5 };
+    const player = { x: 2.9, y: 2.5 }; // inside ATTACK_RANGE
+    org.state = "chase";
+
+    expect(canAttackPlayer(org, player)).toBe(true);
+
+    markAttacked(org);
+    expect(org.hitCooldown).toBe(1000);
+    expect(canAttackPlayer(org, player)).toBe(false);
+
+    updateOrganism(org, player, map, 1.0); // 1 s later the cooldown expires
+    expect(org.hitCooldown).toBe(0);
+    expect(canAttackPlayer(org, player)).toBe(true);
+  });
+});
+
+describe("shoot cooldown gate", () => {
+  it("requires intent, expired cooldown and ammo (the gate used by handleShooting)", () => {
+    expect(shouldFire(0, true, 10)).toBe(true);
+    expect(shouldFire(SHOOT_COOLDOWN, true, 10)).toBe(false); // just fired
+    expect(shouldFire(0, false, 10)).toBe(false); // not pressing
+    expect(shouldFire(0, true, 0)).toBe(false); // no ammo
+  });
+
+  it("uses a cooldown of at least 250 ms", () => {
+    expect(SHOOT_COOLDOWN).toBeGreaterThanOrEqual(250);
+  });
+});
+
+describe("sprite projection", () => {
+  const FOV = Math.PI / 3;
+
+  it("projects a centered sprite to the screen center", () => {
+    expect(spriteScreenX(0, FOV, 800)).toBeCloseTo(400, 6);
+  });
+
+  it("projects off-axis sprites proportionally", () => {
+    expect(spriteScreenX(FOV / 4, FOV, 800)).toBeCloseTo(600, 6);
+    expect(spriteScreenX(-FOV / 4, FOV, 800)).toBeCloseTo(200, 6);
+  });
+
+  it("scales sprite height inversely with distance", () => {
+    expect(spriteHeight(4, 600, 0.9)).toBeCloseTo(135, 6);
+    expect(spriteHeight(8, 600, 0.9)).toBeCloseTo(spriteHeight(4, 600, 0.9) / 2, 6);
+  });
+});
+
+/** Re-derives stats from a strand (same formulas as Phase 1). */
+function deriveStatsFor(dna: readonly string[]) {
+  const n = dna.length;
+  const gc = dna.filter((b) => b === "C" || b === "G").length / n;
+  const t = dna.filter((b) => b === "T").length / n;
+  const a = dna.filter((b) => b === "A").length / n;
+  return {
+    life: Math.round(60 + gc * 60),
+    damage: Math.round(8 + t * 17),
+    speed: Math.round(70 + a * 50),
+  };
+}

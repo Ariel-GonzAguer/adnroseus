@@ -1,0 +1,119 @@
+/**
+ * React wrapper that mounts the Phaser game into a canvas and renders the
+ * HUD overlay. The game itself never touches React state except via the
+ * Zustand stores, so the two layers stay decoupled.
+ */
+import { useEffect, useRef } from "react";
+import Phaser from "phaser";
+import { GameScene } from "../game/engine";
+import { useGameStore } from "../stores/gameStore";
+
+/**
+ * Renders the game canvas + HUD overlay.
+ *
+ * @example
+ * ```tsx
+ * <GameCanvas />
+ * ```
+ */
+export function GameCanvas() {
+  const parentRef = useRef<HTMLDivElement>(null);
+  const gameRef = useRef<Phaser.Game | null>(null);
+
+  useEffect(() => {
+    if (!parentRef.current || gameRef.current) return;
+    const parent = parentRef.current;
+
+    const game = new Phaser.Game({
+      type: Phaser.AUTO,
+      parent,
+      width: parent.clientWidth || 800,
+      height: parent.clientHeight || 600,
+      backgroundColor: "#05070a",
+      scale: {
+        mode: Phaser.Scale.FIT,
+        autoCenter: Phaser.Scale.CENTER_BOTH,
+        width: parent.clientWidth || 800,
+        height: parent.clientHeight || 600,
+        resizeInterval: 100,
+      },
+      scene: [GameScene],
+    });
+    gameRef.current = game;
+
+    // Pause on blur to respect the spec (VAL-015 / blur rule).
+    const onBlur = () => {
+      const store = useGameStore.getState();
+      if (store.phase === "playing") store.pause();
+    };
+    window.addEventListener("blur", onBlur);
+
+    return () => {
+      window.removeEventListener("blur", onBlur);
+      game.destroy(true);
+      gameRef.current = null;
+    };
+  }, []);
+
+  return (
+    <div className="relative h-dvh w-full bg-black" ref={parentRef}>
+      <Hud />
+    </div>
+  );
+}
+
+/**
+ * HUD overlay: reads the store with per-field selectors (no extra renders).
+ */
+export function Hud() {
+  const life = useGameStore((s) => s.life);
+  const maxLife = useGameStore((s) => s.maxLife);
+  const ammo = useGameStore((s) => s.ammo);
+  const score = useGameStore((s) => s.score);
+  const wave = useGameStore((s) => s.wave);
+
+  const lifePct = Math.round((life / maxLife) * 100);
+  const critical = lifePct <= 30;
+
+  return (
+    <div
+      className="pointer-events-none absolute inset-0 flex flex-col justify-between p-4 font-mono text-zinc-100"
+      data-testid="hud"
+    >
+      <div className="flex items-start justify-between">
+        <div>
+          <p className="text-xs uppercase tracking-widest text-zinc-400">Health</p>
+          {/* aria-live announces critical health changes to screen readers. */}
+          <p
+            aria-live={critical ? "assertive" : "off"}
+            className={`text-3xl font-bold ${critical ? "text-red-400" : "text-zinc-100"}`}
+          >
+            {lifePct}%
+          </p>
+          <p className="text-xs text-zinc-400">
+            {life}/{maxLife} HP
+            {critical ? " — critical" : ""}
+          </p>
+        </div>
+        <div className="text-right">
+          <p className="text-xs uppercase tracking-widest text-zinc-400">Score</p>
+          <p className="text-2xl font-bold">{score}</p>
+          <p className="text-xs text-zinc-400">Wave {wave}</p>
+        </div>
+      </div>
+
+      <div className="flex items-end justify-between">
+        <div>
+          <p className="text-xs uppercase tracking-widest text-zinc-400">Ammo</p>
+          <p className="text-2xl font-bold">{ammo}</p>
+        </div>
+        {/* Accessible crosshair: not focusable, decorative. */}
+        <div aria-hidden="true" className="relative h-8 w-8 self-center">
+          <span className="absolute left-1/2 top-0 h-8 w-0.5 -translate-x-1/2 bg-zinc-300/70" />
+          <span className="absolute top-1/2 left-0 h-0.5 w-8 -translate-y-1/2 bg-zinc-300/70" />
+        </div>
+        <p className="text-xs text-zinc-400">WASD move · mouse turn · Space shoot</p>
+      </div>
+    </div>
+  );
+}

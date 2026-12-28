@@ -38,16 +38,16 @@
 
 ## Results
 
-| VAL | Resultado | Evidencia |
-| --- | --- | --- |
-| VAL-001 | PASS | tsc exit 0 |
-| VAL-002 | PASS | 40/40 tests, 6 archivos |
-| VAL-003 | PASS | oxlint exit 0 |
-| VAL-004 | PASS | oxfmt exit 0 (31 files) |
-| VAL-005 | PASS | build exit 0, dist generado |
-| VAL-006 | PASS | revisión de tests vs criteria |
-| VAL-007 | PASS | dev server :5173 sin errores (limitación: sin inspección de consola de navegador real) |
-| VAL-008 | PASS | tests de persistencia y transiciones |
+| VAL     | Resultado | Evidencia                                                                              |
+| ------- | --------- | -------------------------------------------------------------------------------------- |
+| VAL-001 | PASS      | tsc exit 0                                                                             |
+| VAL-002 | PASS      | 40/40 tests, 6 archivos                                                                |
+| VAL-003 | PASS      | oxlint exit 0                                                                          |
+| VAL-004 | PASS      | oxfmt exit 0 (31 files)                                                                |
+| VAL-005 | PASS      | build exit 0, dist generado                                                            |
+| VAL-006 | PASS      | revisión de tests vs criteria                                                          |
+| VAL-007 | PASS      | dev server :5173 sin errores (limitación: sin inspección de consola de navegador real) |
+| VAL-008 | PASS      | tests de persistencia y transiciones                                                   |
 
 > Nota: los tres intentos de validación independiente por subagente fallaron por
 > límites/bloqueos del proveedor (ver handoff.md). Esta validación la ejecutó el
