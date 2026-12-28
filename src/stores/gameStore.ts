@@ -1,0 +1,137 @@
+import { create } from "zustand";
+
+/** Screen phases of a run. */
+export type GamePhase = "menu" | "playing" | "paused" | "gameOver";
+
+/** Player vitals and score for the current run. */
+export interface GameState {
+  phase: GamePhase;
+  /** Player hit points, 0..maxLife. */
+  life: number;
+  /** Player max hit points for the current run. */
+  maxLife: number;
+  /** Current ammo, 0 = out of ammo. */
+  ammo: number;
+  /** Score of the current run. */
+  score: number;
+  /** Start a new run from the menu or game-over screen. */
+  start: () => void;
+  /** Pause while playing. No-op in other phases. */
+  pause: () => void;
+  /** Resume while paused. No-op in other phases. */
+  resume: () => void;
+  /** End the run (player died): playing -> gameOver. */
+  gameOver: () => void;
+  /** Return to the menu from anywhere. */
+  toMenu: () => void;
+  /** Apply damage: clamps life at 0 and triggers gameOver at 0. */
+  takeDamage: (amount: number) => void;
+  /** Heal: clamps life at maxLife. */
+  heal: (amount: number) => void;
+  /** Spend one ammo round; returns false when already at 0. */
+  spendAmmo: () => boolean;
+  /** Add ammo, capped at 999. */
+  addAmmo: (amount: number) => void;
+  /** Add points to the score. */
+  addScore: (points: number) => void;
+}
+
+/** Initial values of a run. */
+const INITIAL = {
+  life: 100,
+  maxLife: 100,
+  ammo: 50,
+  score: 0,
+} as const;
+
+/** Legal phase transitions: from -> allowed destinations. */
+const TRANSITIONS: Record<GamePhase, readonly GamePhase[]> = {
+  menu: ["playing"],
+  playing: ["paused", "gameOver", "menu"],
+  paused: ["playing", "menu"],
+  gameOver: ["playing", "menu"],
+};
+
+/**
+ * Returns whether moving from one phase to another is legal.
+ *
+ * @param from Current phase.
+ * @param to Target phase.
+ * @returns True when the transition is allowed.
+ *
+ * @example
+ * ```ts
+ * canTransition('menu', 'playing') // true
+ * canTransition('menu', 'paused') // false
+ * ```
+ */
+export function canTransition(from: GamePhase, to: GamePhase): boolean {
+  return TRANSITIONS[from].includes(to);
+}
+
+/**
+ * Game state store (not persisted: a run lives in memory only).
+ *
+ * @example
+ * ```ts
+ * useGameStore.getState().start()
+ * const phase = useGameStore((s) => s.phase)
+ * ```
+ */
+export const useGameStore = create<GameState>((set, get) => {
+  /** Moves to `next` only when the transition is legal. */
+  function transition(next: GamePhase): boolean {
+    const { phase } = get();
+    if (!canTransition(phase, next)) return false;
+    set({ phase: next });
+    return true;
+  }
+
+  return {
+    phase: "menu",
+    ...INITIAL,
+
+    start: () => {
+      if (transition("playing")) set({ ...INITIAL });
+    },
+    pause: () => transition("paused"),
+    resume: () => transition("playing"),
+    gameOver: () => transition("gameOver"),
+    toMenu: () => {
+      if (transition("menu")) set({ ...INITIAL });
+    },
+
+    takeDamage: (amount) => {
+      const { phase, life, maxLife } = get();
+      if (phase !== "playing" || amount <= 0) return;
+      const nextLife = Math.max(0, Math.min(maxLife, life - amount));
+      set({ life: nextLife });
+      if (nextLife === 0) transition("gameOver");
+    },
+
+    heal: (amount) => {
+      const { phase, life, maxLife } = get();
+      if (phase !== "playing" || amount <= 0) return;
+      set({ life: Math.min(maxLife, life + amount) });
+    },
+
+    spendAmmo: () => {
+      const { phase, ammo } = get();
+      if (phase !== "playing" || ammo <= 0) return false;
+      set({ ammo: ammo - 1 });
+      return true;
+    },
+
+    addAmmo: (amount) => {
+      const { phase, ammo } = get();
+      if (phase !== "playing" || amount <= 0) return;
+      set({ ammo: Math.min(999, ammo + amount) });
+    },
+
+    addScore: (points) => {
+      const { phase, score } = get();
+      if (phase !== "playing" || points <= 0) return;
+      set({ score: score + points });
+    },
+  };
+});
