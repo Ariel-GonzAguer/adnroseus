@@ -5,6 +5,23 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.3.0] - 2026-12-28
+
+### Added
+
+- Accessible React menus (`src/ui/menus.tsx`, `src/ui/FocusTrap.ts`): start, pause and game-over overlays as `role="dialog"` + `aria-modal` layers with a hand-rolled focus trap (Tab cycling, focus restore on close), all keyboard-operable; Escape pauses and resumes.
+- Local leaderboard (`src/stores/scoresStore.ts`, `src/ui/Leaderboard.tsx`): persisted top 10 (localStorage `adn-scores`) with score/wave/date, optional player name saved from the game-over screen, rendered as a semantic ordered list on the start menu.
+- Touch controls (`src/game/touchInput.ts`, `src/ui/TouchControls.tsx`): virtual joystick (Pointer Events, contact-point origin, normalized and clamped vector) and a fire button, shown only on coarse-pointer devices; input is injected into `GameScene` through a shared `externalInput`, so touch shots go through the same `shouldFire` gate as the keyboard.
+- Settings wired to the engine (`src/ui/SettingsMenu.tsx`, `src/game/engine.ts`): look sensitivity (0.5..2) scales both mouse and keyboard turning via the pure `nextDir` helper; `reduceMotion` suppresses muzzle flash and hit markers via `shotFeedback` and CSS transitions; `highContrast` applies brighter tokens over HUD and menus (`src/index.css`); `prefers-reduced-motion` is the initial default.
+- Responsive and safe-area layout: HUD and touch controls respect `env(safe-area-inset-*)`, HUD keyboard hint hidden on touch, crosshair pinned to the exact screen center, verified at 360x800.
+- Test coverage for menus, focus trap, scores store, touch input math and the settings→engine connection (`nextDir`, `shotFeedback`). 111 tests in 16 files.
+
+### Notes
+
+- Phase 3 of the roadmap complete. Phase 4 (PocketBase leaderboard + save on the VPS) replaces the local leaderboard storage.
+- Independent validator round 1 found two gaps (HUD missing safe-area, no settings→engine tests); both were fixed and re-validated to 4/4 PASS. Automated checks ran in the orchestrator session because the validator session lacks pnpm permissions (see `specs/2026-12-28-ui-accesibilidad-movil/validation.md`).
+- WCAG 2.2 AA audit performed with Chrome DevTools MCP on desktop and emulated mobile (a11y tree, console, screenshots).
+
 ## [0.2.0] - 2026-12-28
 
 ### Added
