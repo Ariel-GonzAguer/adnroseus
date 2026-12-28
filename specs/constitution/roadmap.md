@@ -1,4 +1,4 @@
-# Roadmap
+﻿# Roadmap
 
 ## Phase 1 — Fundación y lógica de ADN
 
@@ -17,10 +17,10 @@
 
 ## Phase 3 — UI, accesibilidad y móviles
 
-- [ ] Menús React: inicio, pausa, game over, leaderboard (focus trap, teclado, ARIA).
-- [ ] Controles táctiles para móvil (joystick virtual + botón de disparo) y layout responsivo.
-- [ ] Ajustes de accesibilidad: reducir movimiento, contraste alto, sensibilidad.
-- [ ] Auditoría WCAG 2.2 AA y prueba de flujo completo desktop/móvil.
+- [x] Menús React: inicio, pausa, game over, leaderboard (focus trap, teclado, ARIA).
+- [x] Controles táctiles para móvil (joystick virtual + botón de disparo) y layout responsivo.
+- [x] Ajustes de accesibilidad: reducir movimiento, contraste alto, sensibilidad.
+- [x] Auditoría WCAG 2.2 AA y prueba de flujo completo desktop/móvil.
 
 ## Phase 4 — Backend PocketBase y leaderboard
 
