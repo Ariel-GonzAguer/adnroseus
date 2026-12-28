@@ -2,10 +2,10 @@
 
 ## Phase 1 — Fundación y lógica de ADN
 
-- [ ] Scaffold del proyecto: Vite + React + TypeScript + pnpm + Tailwind + oxlint + oxfmt + Vitest.
-- [ ] Módulo de ADN portado del repo (`returnRandBase`, `mockUpStrand`, `mutate`, `compareDNA`, `willLikelySurvive`) con tests.
-- [ ] Tipos y lógica pura de stats derivadas del ADN (vida, daño, velocidad del organismo).
-- [ ] Zustand stores base (ajustes accesibles, estado de partida) con tests.
+- [x] Scaffold del proyecto: Vite + React + TypeScript + pnpm + Tailwind + oxlint + oxfmt + Vitest.
+- [x] Módulo de ADN portado del repo (`returnRandBase`, `mockUpStrand`, `mutate`, `compareDNA`, `willLikelySurvive`) con tests.
+- [x] Tipos y lógica pura de stats derivadas del ADN (vida, daño, velocidad del organismo).
+- [x] Zustand stores base (ajustes accesibles, estado de partida) con tests.
 
 ## Phase 2 — Motor FPS y gameplay
 
