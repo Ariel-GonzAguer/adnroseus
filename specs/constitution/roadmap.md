@@ -9,11 +9,11 @@
 
 ## Phase 2 — Motor FPS y gameplay
 
-- [ ] Escena Phaser con raycasting estilo Doom (mapa, texturas procedurales, colisiones).
-- [ ] Movimiento del jugador (WASD/flechas + mouse look), disparo y colisión con enemigos.
-- [ ] Enemigos-organismos: spawns, IA simple, mutación de ADN al recibir daño, stats derivados.
-- [ ] HUD en React sobre el canvas (vida, ammo, puntuación, indicador de mutación) accesible y responsivo.
-- [ ] Tests de lógica de raycasting, combate y mutación.
+- [x] Escena Phaser con raycasting estilo Doom (mapa, texturas procedurales, colisiones).
+- [x] Movimiento del jugador (WASD/flechas + mouse look), disparo y colisión con enemigos.
+- [x] Enemigos-organismos: spawns, IA simple, mutación de ADN al recibir daño, stats derivados.
+- [x] HUD en React sobre el canvas (vida, ammo, puntuación, indicador de mutación) accesible y responsivo.
+- [x] Tests de lógica de raycasting, combate y mutación.
 
 ## Phase 3 — UI, accesibilidad y móviles
 

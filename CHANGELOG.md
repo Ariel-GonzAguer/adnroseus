@@ -5,6 +5,22 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.2.0] - 2026-12-28
+
+### Added
+
+- Raycasting engine in pure TypeScript (`src/game/raycaster.ts`): DDA grid casting with perpendicular-distance fisheye correction, plus a deterministic 32x32 lab map (`src/game/map.ts`) with closed borders and pure collision checks (`canWalkTo`).
+- FPS gameplay (`src/game/engine.ts`): WASD/arrow movement with delta-time and axis-separated wall collision, mouse look via pointer deltas, shooting with a 250 ms cooldown, ammo gating and cone damage requiring line of sight; muzzle flash and hit marker feedback.
+- Organism enemies (`src/game/organism.ts`): wave manager (`OrganismManager`) wrapping the Phase 1 DNA logic. Enemies spawn per wave, chase with line-of-sight AI, mutate their DNA and re-derive stats when damaged, damage the player on contact with a per-enemy cooldown and award score on death.
+- 2.5D renderer (`src/game/render.ts`): per-column wall slices with distance fog, billboard sprites with z-buffer occlusion and procedural organism look (no external assets).
+- Accessible HUD overlay (`src/ui/GameCanvas.tsx`): live health with `aria-live` announcements on critical changes, ammo, score and wave; per-field Zustand selectors, pointer-events disabled, blur pauses the game, AA contrast.
+- Test coverage for combat and rendering math: raycaster (distances, fisheye, borders), collision, mutation on damage, death-to-score, shot line of sight, attack cooldown, sprite projection (`spriteScreenX`/`spriteHeight`) and the pure shoot gate (`shouldFire`). 78 tests in 11 files.
+
+### Notes
+
+- Phase 2 of the roadmap complete. Phase 3 (React menus, touch controls and full WCAG 2.2 AA audit) comes next.
+- Independent validator (GLM 5.3 Flash via River) reviewed the feature; its findings (shots passing through walls, HUD contrast below AA, missing combat test coverage) were fixed and re-validated. Automated checks ran in the orchestrator session because the validator session lacks pnpm permissions (see `specs/2026-12-28-motor-fps-gameplay/validation.md`).
+
 ## [0.1.0] - 2026-12-28
 
 ### Added
