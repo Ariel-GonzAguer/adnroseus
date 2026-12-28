@@ -2,115 +2,98 @@
 
 ## Metadata
 
-- Updated (UTC): 2026-12-28T19:50:00Z (aprox.)
-- Author: sdd-dl (orquestador SDD) en OpenCode con GLM 5.3 Flash Abliterated (free, Infron)
+- Updated (UTC): 2026-12-28T22:40:00Z (aprox.)
+- Author: sdd-dl (orquestador SDD) en OpenCode con GLM 5.3 Flash (River: `river/zai-org/GLM-5.3-Flash`; Infron free agotó el límite diario)
 - Project directory: `C:\Users\arieg\OneDrive\Escritorio\Ariel\projects\2026-proyectos\experimental-y-otros\adn`
-- Git branch / HEAD: `main` @ `5a2427f` (release 0.2.0; feat Phase 2 en `47eee0c`). Working tree limpio tras el commit de docs de este handoff.
-- Status: COMPLETE (Phase 2 merged) / NEXT: Phase 3 (UI, accesibilidad y móviles)
+- Git branch / HEAD: `main` @ docs de cierre de Phase 3 (ver abajo). Working tree limpio.
+- Status: COMPLETE (Phase 3 merged) / NEXT: Phase 4 (PocketBase en la VPS)
 
 ## Original objective
 
 Crear un juego web con visuales tipo Doom basado en el repo `mysterious-organism`
 (https://github.com/Ariel-GonzAguer/mysterious-organism), usando SDD completo:
-Phaser (motor), Waku solo si hiciera falta metaframework (decisión final: Vite + React),
-Zustand (estado), TypeScript + pnpm + oxlint + oxfmt + Vitest, backend PocketBase en la VPS
-con el agente `vps-windows` para leaderboard + guardado de partidas, con foco en
-accesibilidad, UX, responsivo y web.
+Phaser (motor), Vite + React, Zustand, TypeScript + pnpm + oxlint + oxfmt + Vitest,
+backend PocketBase en la VPS con el agente `vps-windows` para leaderboard + guardado
+de partidas, con foco en accesibilidad, UX, responsivo y web.
 
 ## Current state
 
-- **Phase 2 del roadmap COMPLETA y mergeada a `main`** (`state: merged`, CHANGELOG 0.2.0, commits `47eee0c` feat + `5a2427f` release).
-  - Spec: `specs/2026-12-28-motor-fps-gameplay/` (REQ-005..008, TASK-005..008 todos [x], VAL-009..015 todos PASS).
-  - 78 tests en 11 archivos pasando. typecheck/lint/format/build verde.
-  - Validator independiente (GLM 5.3 Flash vía River) completó lectura y hallazgos; no pudo ejecutar pnpm (permisos), los checks automatizados los corrió el orquestador con salidas reales (desviación asentada en validation.md, precedente Phase 1).
-  - Fixes del validator aplicados: `applyShot` exige línea de visión (disparo ya no atraviesa paredes; change log en requirements.md), contraste HUD zinc-500 → zinc-400 (AA), tests nuevos: muerte→score (onKill), cooldown de ataque, LOS del disparo, proyección de sprites (`spriteScreenX`/`spriteHeight` en geometry.ts), gate de disparo (`shouldFire` puro en engine.ts).
-  - Hallazgos menores aceptados (baja): remount con phase paused/gameOver resetea la partida; timers de feedback decaen 16 ms fijos por frame.
-  - Limitación asentada: fps ≥30 no medidos en navegador real (queda para QA en Phase 5).
-- Phase 1 COMPLETA y mergeada a `main` (`state: merged`, 8/8 VAL PASS).
-- Implementado en Phase 2:
-  - `src/game/raycaster.ts` (DDA con corrección fisheye), `src/game/map.ts` (32x32 bordes cerrados, canWalkTo puro).
-  - `src/game/geometry.ts` (distance/angleOffset), `src/game/organism.ts` (Organism + OrganismManager envolviendo Specimen de Phase 1: oleadas, IA persecución con LOS, mutación al recibir daño, onKill→score, daño de contacto con cooldown).
-  - `src/game/render.ts` (columnas con fog por distancia, sprites con z-buffer, muzzle flash/hit marker), `src/game/engine.ts` (GameScene: WASD+flechas, mouse look via pointer deltas, disparo cooldown 250ms con spendAmmo, colisión por ejes).
-  - `src/ui/GameCanvas.tsx` (mount de Phaser + HUD accesible: vida con aria-live crítico, ammo, score, wave; pointer-events-none; blur→pause).
-  - `src/stores/gameStore.ts`: agregado `wave` + `setWave` (transición segura).
-- Dependencias: `phaser@3.90.0` (prod); devDeps `@napi-rs/canvas` (backend canvas de jsdom 31) y `phaser3spectorjs` (peer de Phaser en Node). `canvas` se instaló y removió (no sirve en jsdom 31).
-- Walkthrough por HTTP: Vite :5173 sirve HTML y transforma engine/render/GameCanvas sin errores.
+- Fases 1, 2 y 3 mergeadas a `main` (releases 0.1.0, 0.2.0 y 0.3.0). CHANGELOG al día.
+- Phase 3 (`specs/2026-12-28-ui-accesibilidad-movil/`) en `state: merged`: 4/4 VAL PASS,
+  roadmap con Phase 3 [x], trazabilidad limpia.
+- Commits de Phase 3: `4727dc3` (feat: código + specs), `d3e4edf` (chore(release): 0.3.0),
+  y el commit docs de este handoff.
+- Working tree limpio tras el cierre.
 
-## Decisions and constraints
+## SDD state
 
-- Concepto aprobado: FPS con ADN como mecánica (las mutaciones cambian los stats de los enemigos).
-- Shell: Vite + React (Waku descartado); Phaser 3.90.0 (constitución dice Phaser 3; la 4.3.0 se instaló por error y se corrigió).
-- Backend: PocketBase en la VPS con el agente `vps-windows` (Phase 4), colecciones `players`, `scores`, `runs`.
-- Accesibilidad WCAG 2.2 AA como requisito transversal.
-- Corrección del bug `mutate()` del repo original: aprobada por el usuario en el spec de Phase 1.
-- Commits: solo a pedido explícito del usuario. Phase 2 vive en el working tree sobre `main`.
-- Modelo para subagentes: GLM 5.3 Flash Abliterated (free) vía Infron. OpenRouter free bloqueado por ZDR/training: no reintentar.
-- `pnpm create vite . --overwrite` limpia el directorio destino: nunca usarlo en una raíz con artefactos SDD.
-- jsdom 31: canvas backend es @napi-rs/canvas; Phaser necesita `window.CanvasRenderingContext2D` global antes de importarse (check en import time). Ver `src/ui/GameCanvas.test.tsx`.
-- status.js: la línea "BLOCKING: ninguno." sin la palabra "resuelto" da falso positivo; escribir "BLOCKING: ninguno, resuelto..." en requirements.md.
+- Feature cerrada: `specs/2026-12-28-ui-accesibilidad-movil/` (Phase 3 del roadmap),
+  `state: merged` con aprobación de Ariel para commits y merge (2026-12-28).
+- Próxima feature: Phase 4 del roadmap (PocketBase en la VPS, leaderboard remoto + guardado).
 
-## Changes made
+## Verified results (última corrida, 2026-12-28, working tree actual)
 
-### Files
+- `pnpm typecheck` → exit 0
+- `pnpm lint` (oxlint) → exit 0
+- `pnpm test` (vitest) → 16 archivos, 111/111 tests, exit 0
+- `pnpm format:check` (oxfmt --check) → exit 0
+- `pnpm build` (tsc + vite) → exit 0
+- Auditoría manual VAL-019 (Chrome DevTools MCP, headless, dev server local): flujo completo
+  desktop (inicio → partida → Esc pausa → reanudar → game over 470/wave 3 → nombre →
+  leaderboard lo lista → menú) y móvil 360x800 touch (fire visible en a11y tree, joystick en
+  DOM y tree, crosshair centrado exacto 180,400, clase high-contrast en `<main>`, consola sin
+  errores). Evidencia completa en `specs/2026-12-28-ui-accesibilidad-movil/validation.md`.
 
-- Phase 1: todo committeado (ver `git log`). Claves:
-  - `specs/constitution/{mission,tech-stack,roadmap}.md`: constitución; Phase 1 marcada [x].
-  - `specs/2026-12-28-fundacion-adn/`: spec completa con validation.md 8/8 PASS y `state: merged`.
-  - `src/logic/{dna,stats}.ts` + tests, `src/stores/*` + tests, `src/ui/App.test.tsx`.
-  - `CHANGELOG.md` (0.1.0).
-- Phase 2 (working tree, sin commit):
-  - `src/game/`: `raycaster.ts`, `map.ts`, `geometry.ts`, `organism.ts`, `render.ts`, `engine.ts` + 3 archivos de test.
-  - `src/ui/`: `GameCanvas.tsx` (mount Phaser + Hud export), `GameCanvas.test.tsx`, `hud.test.tsx`, `App.tsx` (menú mínimo + juego).
-  - `src/stores/gameStore.ts`: `wave`/`setWave`.
-  - `package.json`/`pnpm-lock.yaml`: phaser 3.90.0 + devDeps.
-  - `specs/2026-12-28-motor-fps-gameplay/`: spec completa; requirements.md ACs marcadas con evidencia; state.md `implemented`.
-  - `handoff.md`: este archivo.
+## Decisions
 
-### Environment or external systems
+- Leaderboard LOCAL en Phase 3 (localStorage `adn-scores`, top 10); PocketBase lo reemplaza
+  en Phase 4 según el roadmap (assumption registrada en requirements.md, no bloqueante).
+- Sin dependencias nuevas: focus trap a mano (~40 líneas, `src/ui/FocusTrap.ts`), joystick
+  con Pointer Events sobre divs, detección táctil por `matchMedia("(pointer: coarse)")`.
+- Input táctil inyectado: `GameScene` lee `externalInput` (move + fire) de
+  `src/game/touchInput.ts`; el disparo táctil pasa por el mismo `shouldFire` que el teclado.
+- Settings→motor vía helpers puros `nextDir` y `shotFeedback` en `engine.ts` (testables sin
+  bootear Phaser; Phaser no bootea escenas en jsdom/vitest, lección de Phase 2).
+- Menús como overlays React con `role="dialog"` + `aria-modal`, nunca dentro de la escena.
 
-- Ningún sistema externo tocado. PocketBase (Phase 4) pendiente vía `vps-windows`.
+## Files of Phase 3 (commiteados)
 
-## Verification
+- Nuevos: `src/ui/menus.tsx`, `src/ui/FocusTrap.ts`, `src/ui/Leaderboard.tsx`,
+  `src/ui/SettingsMenu.tsx`, `src/ui/TouchControls.tsx`, `src/game/touchInput.ts`,
+  `src/stores/scoresStore.ts` + tests de todos (`*.test.tsx`/`.ts`),
+  `specs/2026-12-28-ui-accesibilidad-movil/` (4 archivos del spec).
+- Modificados: `src/App.tsx` (routing por fase, Esc, autoguardado del score, clases a11y),
+  `src/game/engine.ts` (input táctil + sensibilidad + shotFeedback + helpers puros),
+  `src/game/engine.test.ts` (+5 tests de settings), `src/ui/GameCanvas.tsx` (safe-area,
+  hint condicional, crosshair centrado), `src/stores/settingsStore.ts` (default
+  `prefers-reduced-motion`), `src/index.css` (tokens high-contrast / reduce-motion),
+  `CHANGELOG.md` (0.3.0), `package.json` (version 0.3.0), `specs/constitution/roadmap.md`
+  (Phase 3 [x]).
 
-| Check               | Result | Evidence                                                                        |
-| ------------------- | ------ | ------------------------------------------------------------------------------- |
-| `pnpm typecheck`    | PASS   | exit 0 (Phase 2)                                                                |
-| `pnpm lint`         | PASS   | oxlint exit 0 (Phase 2)                                                         |
-| `pnpm format:check` | PASS   | oxfmt exit 0 (49 files)                                                         |
-| `pnpm test`         | PASS   | 69/69 tests, 11 archivos (incluye smoke de GameCanvas con canvas real en jsdom) |
-| `pnpm build`        | PASS   | exit 0, dist generado (aviso chunk >500 kB por Phaser, no bloqueante)           |
-| `pnpm dev`          | PASS   | Vite :5173, HTML + transform de engine/render/GameCanvas sin errores (por HTTP) |
-| SDD status/trace    | PASS   | `implemented`, 18/18 TASKs, trace sin gaps, 0 blocking                          |
+## Pending / next steps
 
-## Next steps
+1. Phase 4: PocketBase en la VPS (agente `vps-windows`), leaderboard remoto que reemplace
+   el localStorage y guardado de partidas. Empezar con `/sdd-dl-feature-spec`.
+2. Residuales documentados (no bloqueantes, candidatos a mejoras): test de activación por
+   teclado de Start (Enter/Espacio nativo), test de restauración de foco del focus trap,
+   fps ≥30 sin medir en navegador real (QA final en Phase 5).
 
-1. Phase 3 (UI, accesibilidad y móviles) según el roadmap: menús React (inicio, pausa, game over, leaderboard con focus trap/ARIA), controles táctiles y layout responsivo, ajustes de accesibilidad (reducir movimiento, contraste alto, sensibilidad), auditoría WCAG 2.2 AA.
-2. Antes de empezar: correr `status.js` y `trace.js` desde la raíz del proyecto.
-3. Crear feature spec con `/sdd-dl-feature-spec` (clarification gate incluido).
-4. Pendiente de Phase 5 (QA): medir fps reales en navegador (limitación de VAL-014 asentada).
+## Commits de Phase 3
 
-## Risks and blockers
+- `4727dc3` feat: phase 3 menus, touch controls and accessibility settings
+- `d3e4edf` chore(release): 0.3.0
+- docs: handoff + roadmap Phase 3 [x] (este commit)
 
-- Validación independiente por subagente es inestable con los modelos free disponibles;
-  si vuelve a fallar, validar con comandos reales y asentar la desviación (precedente Phase 1).
-- Balance de stats (`STAT_RANGES`) sin playtest real: los valores de movimiento/daño
-  (MOVE_SPEED 3.2, SHOOT_DAMAGE 12) son estimados iniciales; ajuste vía change control.
-- El walkthrough de fps (VAL-014) se validó estáticamente (lectura + tests); medición de
-  fps real en navegador pendiente del usuario (o de la Phase 5 de QA).
-- Aviso de chunk en build por el tamaño de Phaser: no bloquea, se puede code-split en Phase 3.
+## Gotchas (leídos del proyecto, vigentes)
 
-## Resume checklist
-
-1. Leé las instrucciones del proyecto y este handoff.
-2. Verificá rama `main` @ `e143e58` con working tree sucio (Phase 2 sin commit, esperado).
-3. Corré `node $HOME/.config/opencode/sdd-dl/scripts/status.js` y `trace.js` en la raíz del proyecto.
-4. Retomá por Next steps 1 (resultado del validator o validación con comandos reales).
-
-## References
-
-- Spec de Phase 1: `specs/2026-12-28-fundacion-adn/` (completa, `merged`)
-- Spec de Phase 2: `specs/2026-12-28-motor-fps-gameplay/` (implemented, en validación)
-- Constitución y roadmap: `specs/constitution/`
-- CHANGELOG: `CHANGELOG.md` (0.1.0)
-- Repo base: https://github.com/Ariel-GonzAguer/mysterious-organism
-- Handoff template: `C:\Users\arieg\.config\opencode\skills\handoff\references\handoff-template.md`
+- Los writes largos de archivos salen con texto corrupto: escribir en partes cortas y
+  verificar con `grep` después (hubo 2 corrupciones en esta fase: `一场`, `attention`).
+- PowerShell: usar redirección a archivo de log (`> "$env:TEMP\log" 2>&1`) en vez de pipes.
+- Editar md a mano rompe `oxfmt --check`: correr `pnpm oxfmt <archivo>` tras editar.
+- Git en Windows emite warnings LF→CRLF al hacer add (inofensivos).
+- Phaser no bootea escenas en jsdom/vitest: extraer gates/helpers puros es el camino.
+- `status.js` da falso positivo BLOCKING si la línea de Clarifications en requirements.md
+  no contiene la palabra "resuelto".
+- Chrome DevTools MCP necesita Chrome con `--remote-debugging-port=9222` (se lanzó headless
+  con `--user-data-dir=$env:TEMP\chrome-audit`; cerrar la página al terminar).
+- Infron free agotó su límite diario; usar River para subagentes.
