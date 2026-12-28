@@ -34,12 +34,12 @@
 
 ## Results
 
-| VAL     | Resultado | Evidencia                                                                                                          |
-| ------- | --------- | ------------------------------------------------------------------------------------------------------------------ |
-| VAL-009 | PASS      | tsc exit 0 (post-fixes)                                                                                            |
-| VAL-010 | PASS      | 78/78 tests, 11 archivos, exit 0                                                                                   |
-| VAL-011 | PASS      | oxlint exit 0                                                                                                      |
-| VAL-012 | PASS      | oxfmt 49 files OK; build exit 0 (aviso chunk no bloqueante)                                                        |
+| VAL     | Resultado | Evidencia                                                                                                           |
+| ------- | --------- | ------------------------------------------------------------------------------------------------------------------- |
+| VAL-009 | PASS      | tsc exit 0 (post-fixes)                                                                                             |
+| VAL-010 | PASS      | 78/78 tests, 11 archivos, exit 0                                                                                    |
+| VAL-011 | PASS      | oxlint exit 0                                                                                                       |
+| VAL-012 | PASS      | oxfmt 49 files OK; build exit 0 (aviso chunk no bloqueante)                                                         |
 | VAL-013 | PASS      | tests de combate (canWalkTo, mutación, muerte→score, LOS del disparo, cooldown ataque, proyección, gate de disparo) |
 | VAL-014 | PASS      | estático + HTTP walkthrough + tests; fps real sin medir (limitación asentada)                                       |
 | VAL-015 | PASS      | lectura + tests; contraste corregido a zinc-400; estático, no visual en vivo                                        |
