@@ -25,8 +25,15 @@ if (w.CanvasRenderingContext2D === undefined) {
   w.CanvasRenderingContext2D = createCanvas(1, 1).getContext("2d").constructor;
 }
 // Imported AFTER the global is in place.
-const { shouldFire, SHOOT_COOLDOWN, nextDir, shotFeedback, MUZZLE_FLASH_MS, HIT_MARKER_MS } =
-  await import("./engine");
+const {
+  shouldFire,
+  SHOOT_COOLDOWN,
+  nextDir,
+  shotFeedback,
+  MUZZLE_FLASH_MS,
+  HIT_MARKER_MS,
+  initialWave,
+} = await import("./engine");
 
 describe("createOrganism", () => {
   it("derives stats from DNA and starts at full life", () => {
@@ -151,9 +158,35 @@ describe("angleOffset", () => {
   });
 });
 
+describe("initialWave", () => {
+  it("returns the restored wave when continuing a playing run", () => {
+    expect(initialWave({ phase: "playing", wave: 3 })).toBe(3);
+  });
+  it("returns 1 for a fresh run (menu or wave reset)", () => {
+    expect(initialWave({ phase: "menu", wave: 5 })).toBe(1);
+    expect(initialWave({ phase: "playing", wave: 1 })).toBe(1);
+  });
+});
+
 describe("OrganismManager", () => {
   const map = buildLabMap();
   const FOV = Math.PI / 3;
+
+  it("seekWave makes the next spawn land on the target wave (restore)", () => {
+    const manager = new OrganismManager(map);
+    manager.seekWave(3);
+    manager.spawnWave();
+    expect(manager.wave).toBe(3);
+    expect(manager.alive).toBe(6); // 3 + wave
+  });
+
+  it("seekWave clamps values below 1 (fresh run is wave 1)", () => {
+    const manager = new OrganismManager(map);
+    manager.seekWave(0);
+    manager.spawnWave();
+    expect(manager.wave).toBe(1);
+    expect(manager.alive).toBe(4); // 3 + wave
+  });
 
   it("fires onKill once per dead organism and removes it (muerte → score wiring)", () => {
     const kills: number[] = [];

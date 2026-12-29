@@ -9,7 +9,7 @@
 
 ## Phase 2 — Motor FPS y gameplay
 
-- [x] Escena Phaser con raycasting estilo Doom (mapa, texturas procedurales, colisiones).
+- [x] Escena Phaser con raycasting (mapa, texturas procedurales, colisiones).
 - [x] Movimiento del jugador (WASD/flechas + mouse look), disparo y colisión con enemigos.
 - [x] Enemigos-organismos: spawns, IA simple, mutación de ADN al recibir daño, stats derivados.
 - [x] HUD en React sobre el canvas (vida, ammo, puntuación, indicador de mutación) accesible y responsivo.
@@ -24,13 +24,19 @@
 
 ## Phase 4 — Backend PocketBase y leaderboard
 
-- [ ] Instancia PocketBase en la VPS con el agente `vps-windows` (superusuario de operación, reglas).
-- [ ] Colecciones `players`, `scores`, `runs` con reglas de acceso y rate limits.
-- [ ] Servicio de cliente: enviar puntuación, leer top leaderboard, guardar retomar partida.
-- [ ] Tests del servicio con mock del SDK; validación manual contra la instancia.
+- [x] Instancia PocketBase en la VPS con el agente `vps-windows` (superusuario de operación, reglas).
+- [x] Colecciones `players`, `scores`, `runs` con reglas de acceso y rate limits.
+- [x] Servicio de cliente: enviar puntuación, leer top leaderboard, guardar retomar partida.
+- [x] Tests del servicio con mock del SDK; validación manual contra la instancia.
 
 ## Phase 5 — Integración, QA y entrega
 
 - [ ] Loop completo: partida → puntuación → leaderboard → reinicio, sin errores de consola.
 - [ ] QA de rendimiento (fps, tamaño del bundle) y accesibilidad final.
-- [ ] Build de producción y despliegue (Netlify estático; backend ya en VPS).
+- [ ] Build de producción y despliegue (Netlify estático; backend ya en VPS): agregar `adn.gatorojolab.com` como custom domain en Netlify (DNS ya apuntado vía CNAME).
+
+## Phase 6 — Intro cinematic y narrativa
+
+- [ ] Spec SDD propia para la intro cinematic: guion que explica el origen (laboratorio) y cómo funciona la mutación del ADN.
+- [ ] Producción de los videos de intro con SandBase (cuenta de Ariel): máximo 3 clips de hasta 15 segundos cada uno.
+- [ ] Integración en el juego: reproducción al iniciar (con opción de saltar), respeta "reducir movimiento" y degrade con gracia si el video falla o falta.

@@ -16,6 +16,7 @@
   },
   "dependencies": {
     "phaser": "^3.90.0",
+    "pocketbase": "^0.29.0",
     "react": "^19.3.1",
     "react-dom": "^19.3.1",
     "zustand": "^5.1.1"

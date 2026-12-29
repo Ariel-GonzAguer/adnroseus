@@ -1,4 +1,4 @@
-import { render, screen, fireEvent } from "@testing-library/react";
+import { act, render, screen, fireEvent } from "@testing-library/react";
 import { beforeEach, describe, expect, it } from "vitest";
 import { createCanvas } from "@napi-rs/canvas";
 
@@ -77,5 +77,29 @@ describe("App phase routing and accessibility", () => {
     buttons[buttons.length - 1].focus(); // "Menú principal"
     fireEvent.keyDown(document.activeElement!, { key: "Tab" });
     expect(document.activeElement).toBe(buttons[0]); // "Reanudar"
+  });
+
+  it("snapshots the run when pausing and clears it on game over", () => {
+    useGameStore.setState({ phase: "playing", score: 120, wave: 2, life: 80, ammo: 33 });
+    render(<App />);
+    fireEvent(window, new window.KeyboardEvent("keydown", { key: "Escape" })); // pause
+    const saved = JSON.parse(localStorage.getItem("adn-saved-run") ?? "null");
+    expect(saved).toEqual({ wave: 2, score: 120, life: 80, ammo: 33 });
+
+    fireEvent(window, new window.KeyboardEvent("keydown", { key: "Escape" })); // resume
+    act(() => {
+      useGameStore.getState().takeDamage(200); // dies while playing -> gameOver
+    });
+    expect(localStorage.getItem("adn-saved-run")).toBeNull();
+  });
+
+  it("keeps the game functional offline (remote submission marked failed)", () => {
+    useGameStore.setState({ phase: "gameOver", score: 90, wave: 1 });
+    render(<App />);
+    // No VITE_POCKETBASE_URL in tests: leaving the game-over screen submits
+    // best-effort, degrades to "failed", and the local entry stays.
+    fireEvent.click(screen.getByRole("button", { name: "Menú principal" }));
+    expect(useScoresStore.getState().remoteStatus).toBe("failed");
+    expect(useScoresStore.getState().entries.some((e) => e.score === 90)).toBe(true);
   });
 });

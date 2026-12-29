@@ -18,6 +18,8 @@ export interface GameState {
   wave: number;
   /** Start a new run from the menu or game-over screen. */
   start: () => void;
+  /** Restore a saved run: menu -> playing with the given vitals (Continuar). */
+  restore: (saved: { wave: number; score: number; life: number; ammo: number }) => void;
   /** Pause while playing. No-op in other phases. */
   pause: () => void;
   /** Resume while paused. No-op in other phases. */
@@ -98,6 +100,15 @@ export const useGameStore = create<GameState>((set, get) => {
 
     start: () => {
       if (transition("playing")) set({ ...INITIAL });
+    },
+    restore: (saved) => {
+      if (!transition("playing")) return;
+      set({
+        wave: Math.max(1, saved.wave),
+        score: Math.max(0, saved.score),
+        life: Math.min(INITIAL.maxLife, Math.max(0, saved.life)),
+        ammo: Math.max(0, saved.ammo),
+      });
     },
     pause: () => transition("paused"),
     resume: () => transition("playing"),

@@ -213,6 +213,21 @@ export class OrganismManager {
     return this.waveNumber;
   }
 
+  /**
+   * Prepares the next `spawnWave()` call to land on the given wave (used to
+   * restore a saved run without replaying waves).
+   *
+   * @param target Wave the next spawn should produce (>= 1).
+   *
+   * @example
+   * ```ts
+   * manager.seekWave(3); manager.spawnWave(); // manager.wave === 3, 6 organisms
+   * ```
+   */
+  seekWave(target: number): void {
+    this.waveNumber = Math.max(0, target - 1);
+  }
+
   /** Live organisms (read-only view for rendering). */
   get all(): readonly Organism[] {
     return this.organisms;

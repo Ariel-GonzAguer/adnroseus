@@ -1,5 +1,6 @@
 import { create } from "zustand";
 import { persist } from "zustand/middleware";
+import { isConfigured, signUpOrIn, submitScore } from "../services/pb";
 
 /** One saved run in the local leaderboard. */
 export interface ScoreEntry {
@@ -21,6 +22,10 @@ export interface ScoresState {
   addEntry: (entry: Omit<ScoreEntry, "date"> & { date?: string }) => void;
   /** Set the player name of the most recent entry (same-run edit). */
   renameLatest: (name: string) => void;
+  /** Remote submission status for the latest finished run. */
+  remoteStatus: "idle" | "sending" | "sent" | "failed";
+  /** Best-effort submission of the finished run to the PocketBase leaderboard. */
+  submitRemote: (entry: { score: number; wave: number; name?: string }) => Promise<void>;
   /** Remove every entry. */
   clear: () => void;
 }
@@ -44,6 +49,22 @@ export function sortByScore(entries: ScoreEntry[]): ScoreEntry[] {
 }
 
 /**
+ * Returns the newest entry by date (the just-finished run).
+ *
+ * @param entries Board entries.
+ * @returns The newest entry, or null on an empty board.
+ *
+ * @example
+ * ```ts
+ * latestEntry(useScoresStore.getState().entries)?.score
+ * ```
+ */
+export function latestEntry(entries: ScoreEntry[]): ScoreEntry | null {
+  if (entries.length === 0) return null;
+  return entries.reduce((newest, e) => (e.date > newest.date ? e : newest), entries[0]);
+}
+
+/**
  * Local leaderboard store persisted to localStorage (no backend in Phase 3;
  * PocketBase backs this up in Phase 4).
  *
@@ -57,6 +78,7 @@ export const useScoresStore = create<ScoresState>()(
   persist(
     (set) => ({
       entries: [],
+      remoteStatus: "idle",
       addEntry: (entry) =>
         set((state) => ({
           entries: sortByScore([
@@ -64,6 +86,21 @@ export const useScoresStore = create<ScoresState>()(
             { ...entry, date: entry.date ?? new Date().toISOString() },
           ]).slice(0, MAX_ENTRIES),
         })),
+      submitRemote: async (entry) => {
+        if (!isConfigured()) {
+          set({ remoteStatus: "failed" });
+          return;
+        }
+        set({ remoteStatus: "sending" });
+        try {
+          const name = entry.name?.trim() || "Anónimo";
+          await signUpOrIn(name);
+          await submitScore({ name, score: entry.score, wave: entry.wave });
+          set({ remoteStatus: "sent" });
+        } catch {
+          set({ remoteStatus: "failed" });
+        }
+      },
       renameLatest: (name) =>
         set((state) => {
           if (state.entries.length === 0) return state;
@@ -76,6 +113,10 @@ export const useScoresStore = create<ScoresState>()(
         }),
       clear: () => set({ entries: [] }),
     }),
-    { name: "adn-scores" },
+    {
+      name: "adn-scores",
+      // Only the board is persisted; remoteStatus is session state.
+      partialize: (state) => ({ entries: state.entries }),
+    },
   ),
 );

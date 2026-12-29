@@ -6,7 +6,7 @@ import Phaser from "phaser";
 import { buildLabMap, canWalkTo, type WorldMap } from "./map";
 import { angleOffset, distance } from "./geometry";
 import { OrganismManager, canAttackPlayer, markAttacked, KILL_SCORE } from "./organism";
-import { useGameStore } from "../stores/gameStore";
+import { useGameStore, type GamePhase } from "../stores/gameStore";
 import { useSettingsStore } from "../stores/settingsStore";
 import { RenderScene, type SpriteDraw } from "./render";
 import { externalInput } from "./touchInput";
@@ -47,6 +47,24 @@ export const MOUSE_SENSITIVITY = 0.0022;
  */
 export function shouldFire(shootCooldown: number, wantsShoot: boolean, ammo: number): boolean {
   return wantsShoot && shootCooldown === 0 && ammo > 0;
+}
+
+/**
+ * Wave the scene should land on when it boots: the restored run's wave when
+ * continuing a saved run, 1 for a fresh run. Keeps `create()` logic pure and
+ * testable without booting Phaser.
+ *
+ * @param state Snapshot of the game store.
+ * @returns Target wave number (>= 1).
+ *
+ * @example
+ * ```ts
+ * initialWave({ phase: "playing", wave: 3 }) // 3 (Continuar)
+ * initialWave({ phase: "menu", wave: 1 }) // 1 (fresh run)
+ * ```
+ */
+export function initialWave(state: { phase: GamePhase; wave: number }): number {
+  return state.phase === "playing" && state.wave > 1 ? state.wave : 1;
 }
 
 /**
@@ -139,6 +157,10 @@ export class GameScene extends Phaser.Scene {
       string,
       Phaser.Input.Keyboard.Key
     >;
+    // Restoring a saved run ("Continuar"): spawn directly on the saved wave
+    // so the HUD and enemy count match what the player left behind.
+    const target = initialWave(useGameStore.getState());
+    if (target > 1) this.manager.seekWave(target);
     this.manager.spawnWave();
     const store = useGameStore.getState();
     if (store.phase !== "playing") store.start();

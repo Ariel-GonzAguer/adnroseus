@@ -2,7 +2,7 @@
 
 ## Overview
 
-ADN es un shooter en primera persona (FPS) con visuales tipo Doom basado en el repositorio `mysterious-organism`. Los enemigos son organismos cuyo genoma (arreglo de 15 bases A/T/C/G) muta según la lógica del repo original (`mutate`, `compareDNA`, `willLikelySurvive`), y esas mutaciones determinan sus stats en combate. Sirve a jugadores que buscan una experiencia arcade corta, accesible y jugable desde el navegador, tanto en desktop como en móvil.
+ADN es un shooter en primera persona (FPS) con estética retro oscura basado en el repositorio `mysterious-organism`. Los enemigos son organismos cuyo genoma (arreglo de 15 bases A/T/C/G) muta según la lógica del repo original (`mutate`, `compareDNA`, `willLikelySurvive`), y esas mutaciones determinan sus stats en combate. Sirve a jugadores que buscan una experiencia arcade corta, accesible y jugable desde el navegador, tanto en desktop como en móvil.
 
 ## Motivation
 
@@ -20,7 +20,7 @@ El ejercicio `mysterious-organism` es lógica pura sin UI. Este producto lo conv
 
 ### In scope (MVP)
 
-- Motor FPS con raycasting estilo Doom en canvas (Phaser).
+- Motor FPS con raycasting en canvas (Phaser).
 - Enemigos-organismos con ADN que muta al recibir daño/ser dañado; stats derivados del ADN.
 - HUD accesible: vida, ammo, puntuación, estado del ADN del jugador.
 - Menús React (inicio, pausa, game over, leaderboard) con accesibilidad WCAG 2.2 AA.

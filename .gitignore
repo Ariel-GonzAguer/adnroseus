@@ -12,6 +12,10 @@ dist
 dist-ssr
 *.local
 
+# Environment (instance URLs/secrets); .env.example stays tracked
+.env
+.env.local
+
 # Editor directories and files
 .vscode/*
 !.vscode/extensions.json

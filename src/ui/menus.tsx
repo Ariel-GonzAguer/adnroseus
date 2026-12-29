@@ -3,10 +3,12 @@
  * the canvas. All dialogs trap focus (via `useFocusTrap`), are labelled and
  * are fully keyboard-operable.
  */
+import { useState } from "react";
 import { useFocusTrap } from "./FocusTrap";
 import { Leaderboard } from "./Leaderboard";
 import { useGameStore } from "../stores/gameStore";
-import { useScoresStore } from "../stores/scoresStore";
+import { latestEntry, useScoresStore } from "../stores/scoresStore";
+import { peekSavedRun } from "../services/savedRun";
 
 /** Shared props of every menu dialog. */
 interface MenuProps {
@@ -48,7 +50,7 @@ const secondaryButton =
   "rounded-md border border-zinc-500 px-6 py-2 font-bold text-zinc-100 transition-colors hover:border-zinc-300 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-red-400";
 
 /**
- * Start screen: title, play button, settings and the local leaderboard.
+ * Start screen: title, play button, settings and the leaderboard.
  *
  * @example
  * ```tsx
@@ -56,17 +58,28 @@ const secondaryButton =
  * ```
  */
 export function StartMenu({ onOpenSettings }: MenuProps) {
+  const [saved] = useState(peekSavedRun);
+
   return (
     <Dialog title="Main menu" labelledBy="start-menu-title">
       <p id="start-menu-title" className="text-4xl font-bold tracking-tight text-zinc-100">
         ADN
       </p>
       <p className="max-w-md text-center text-zinc-400">
-        Un shooter tipo Doom donde los organismos mutan al recibir daño.
+        Un FPS de laboratorio donde los organismos mutan al recibir daño.
       </p>
       <button type="button" className={menuButton} onClick={() => useGameStore.getState().start()}>
         Start
       </button>
+      {saved && (
+        <button
+          type="button"
+          className={secondaryButton}
+          onClick={() => useGameStore.getState().restore(saved)}
+        >
+          Continuar (wave {saved.wave} · {saved.score} pts)
+        </button>
+      )}
       <div className="flex gap-3">
         <button type="button" className={secondaryButton} onClick={onOpenSettings}>
           Ajustes
@@ -138,7 +151,18 @@ export function PauseMenu({ onOpenSettings }: MenuProps) {
 export function GameOverMenu({ onOpenSettings }: MenuProps) {
   const score = useGameStore((s) => s.score);
   const wave = useGameStore((s) => s.wave);
+  const remoteStatus = useScoresStore((s) => s.remoteStatus);
   const { renameLatest } = useScoresStore();
+
+  /**
+   * Sends the pending score remotely (once), with the name of the local
+   * leaderboard entry so both boards always match.
+   */
+  const flushRemote = () => {
+    const state = useScoresStore.getState();
+    if (state.remoteStatus !== "idle") return;
+    void state.submitRemote({ score, wave, name: latestEntry(state.entries)?.name });
+  };
 
   return (
     <Dialog title="Game over" labelledBy="gameover-menu-title">
@@ -148,6 +172,15 @@ export function GameOverMenu({ onOpenSettings }: MenuProps) {
       <p className="text-zinc-100">
         Score <span className="font-bold">{score}</span> · Wave {wave}
       </p>
+      <p aria-live="polite" className="text-xs text-zinc-400" data-testid="remote-status">
+        {remoteStatus === "sent"
+          ? "Score enviado al leaderboard global"
+          : remoteStatus === "sending"
+            ? "Enviando score…"
+            : remoteStatus === "failed"
+              ? "Sin conexión: score guardado solo local"
+              : ""}
+      </p>
       <form
         className="flex gap-2"
         onSubmit={(e) => {
@@ -155,7 +188,14 @@ export function GameOverMenu({ onOpenSettings }: MenuProps) {
           const input = e.currentTarget.elements.namedItem(
             "player-name",
           ) as HTMLInputElement | null;
-          if (input?.value.trim()) renameLatest(input.value.trim());
+          const name = input?.value.trim();
+          if (!name) return;
+          renameLatest(name);
+          // Block while sending or already sent (no duplicate rows); a failed
+          // submission can always be retried.
+          const status = useScoresStore.getState().remoteStatus;
+          if (status === "sending" || status === "sent") return;
+          void useScoresStore.getState().submitRemote({ score, wave, name });
         }}
       >
         <label htmlFor="player-name" className="sr-only">
@@ -177,7 +217,10 @@ export function GameOverMenu({ onOpenSettings }: MenuProps) {
         <button
           type="button"
           className={menuButton}
-          onClick={() => useGameStore.getState().start()}
+          onClick={() => {
+            flushRemote();
+            useGameStore.getState().start();
+          }}
         >
           Reintentar
         </button>
@@ -187,7 +230,10 @@ export function GameOverMenu({ onOpenSettings }: MenuProps) {
         <button
           type="button"
           className={secondaryButton}
-          onClick={() => useGameStore.getState().toMenu()}
+          onClick={() => {
+            flushRemote();
+            useGameStore.getState().toMenu();
+          }}
         >
           Menú principal
         </button>

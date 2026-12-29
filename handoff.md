@@ -10,7 +10,7 @@
 
 ## Original objective
 
-Crear un juego web con visuales tipo Doom basado en el repo `mysterious-organism`
+Crear un juego web FPS con estética retro oscura basado en el repo `mysterious-organism`
 (https://github.com/Ariel-GonzAguer/mysterious-organism), usando SDD completo:
 Phaser (motor), Vite + React, Zustand, TypeScript + pnpm + oxlint + oxfmt + Vitest,
 backend PocketBase en la VPS con el agente `vps-windows` para leaderboard + guardado

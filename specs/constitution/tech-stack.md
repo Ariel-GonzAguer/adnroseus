@@ -33,7 +33,7 @@
 
 - `phaser` — motor del juego y render.
 - `zustand` — estado local.
-- `@pocketbase/js` — cliente del backend.
+- `pocketbase` — SDK JS oficial del backend.
 - `react`, `react-dom` — UI.
 - `vitest`, `@testing-library/react` — tests.
 - `oxlint`, `oxfmt` — lint y formato.

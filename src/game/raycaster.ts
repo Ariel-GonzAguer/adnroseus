@@ -1,5 +1,5 @@
 /**
- * Pure DDA raycaster for a grid map (Doom-style).
+ * Pure DDA raycaster for a grid map (classic FPS raycasting style).
  *
  * No canvas, no Phaser: input -> output, fully testable.
  */
