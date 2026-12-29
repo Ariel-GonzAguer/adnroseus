@@ -47,6 +47,6 @@ export const useSettingsStore = create<SettingsState>()(
       setSensitivity: (value) => set({ sensitivity: Math.min(2, Math.max(0.5, value)) }),
       reset: () => set(defaults),
     }),
-    { name: "adn-settings" },
+    { name: "adnroseus-settings" },
   ),
 );

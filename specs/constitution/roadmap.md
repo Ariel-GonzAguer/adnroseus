@@ -33,10 +33,13 @@
 
 - [ ] Loop completo: partida → puntuación → leaderboard → reinicio, sin errores de consola.
 - [ ] QA de rendimiento (fps, tamaño del bundle) y accesibilidad final.
-- [ ] Build de producción y despliegue (Netlify estático; backend ya en VPS): agregar `adn.gatorojolab.com` como custom domain en Netlify (DNS ya apuntado vía CNAME).
+- [ ] Build de producción y despliegue (Netlify estático; backend ya en VPS): custom domain `adnroseus.gatorojolab.com` en Netlify (rename del sitio desde `adnadn`, CNAME en Cloudflare y CORS del backend actualizados).
+- [ ] Scripts de versión (patrón pasaporte-birra): `bump-version.mjs` sincronizando `package.json` ↔ `src/constants/version.ts`, con `version:patch|minor|major|set`.
+- [ ] Service worker y aviso de actualización: `sw.js` + `offline.html`, registro solo en producción, y banner/toast de nueva versión cuando cambia la versión publicada.
+- [ ] Script de deploy `deploy-netlify.sh` (checks previos: audit, test, lint, format, build; deploy `--prod` con `NETLIFY_SITE_ID`) y atajos npm (`deploy:netlify`, `deploy:version`, `deploy:full`).
 
 ## Phase 6 — Intro cinematic y narrativa
 
-- [ ] Spec SDD propia para la intro cinematic: guion que explica el origen (laboratorio) y cómo funciona la mutación del ADN.
+- [ ] Spec SDD propia para la intro cinematic: guion que explica el origen (fondo del mar junto a vents hidrotermales, donde se encontró _sanguis roseus_) y cómo funciona la mutación del ADN.
 - [ ] Producción de los videos de intro con SandBase (cuenta de Ariel): máximo 3 clips de hasta 15 segundos cada uno.
 - [ ] Integración en el juego: reproducción al iniciar (con opción de saltar), respeta "reducir movimiento" y degrade con gracia si el video falla o falta.

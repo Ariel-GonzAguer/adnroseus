@@ -8,6 +8,7 @@ import { GameCanvas } from "./ui/GameCanvas";
 import { GameOverMenu, PauseMenu, StartMenu } from "./ui/menus";
 import { SettingsMenu } from "./ui/SettingsMenu";
 import { TouchControls } from "./ui/TouchControls";
+import { VersionBanner } from "./ui/VersionBanner";
 import { useGameStore } from "./stores/gameStore";
 import { useScoresStore } from "./stores/scoresStore";
 import { useSettingsStore } from "./stores/settingsStore";
@@ -84,6 +85,7 @@ function App() {
       {phase === "playing" && <TouchControls />}
       {menus}
       {settingsOpen && <SettingsMenu onClose={closeSettings} />}
+      <VersionBanner />
     </main>
   );
 }

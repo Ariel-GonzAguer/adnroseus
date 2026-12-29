@@ -7,7 +7,7 @@ import { useGameStore } from "../stores/gameStore";
 import { loadCredentials, saveRun, signUpOrIn, type SavedRunState } from "./pb";
 
 /** localStorage key of the local run snapshot. */
-export const SAVED_RUN_KEY = "adn-saved-run";
+export const SAVED_RUN_KEY = "adnroseus-saved-run";
 
 /**
  * Persists a run snapshot locally.

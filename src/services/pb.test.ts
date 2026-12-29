@@ -184,7 +184,7 @@ describe("saveRun/loadRun", () => {
 
     expect(created).toBe(1);
     expect(updated).toBe(1);
-    expect(localStorage.getItem("adn-run-id:player_1")).toBe("run_1");
+    expect(localStorage.getItem("adnroseus-run-id:player_1")).toBe("run_1");
   });
 
   it("round-trips the payload through loadRun", async () => {

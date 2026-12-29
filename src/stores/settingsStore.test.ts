@@ -32,7 +32,7 @@ describe("useSettingsStore", () => {
 
   it("persists to localStorage and rehydrates", async () => {
     useSettingsStore.getState().setReduceMotion(true);
-    const raw = localStorage.getItem("adn-settings");
+    const raw = localStorage.getItem("adnroseus-settings");
     expect(raw).not.toBeNull();
     expect(raw).toContain('"reduceMotion":true');
 
@@ -41,7 +41,7 @@ describe("useSettingsStore", () => {
     useSettingsStore.setState({ reduceMotion: false });
     expect(useSettingsStore.getState().reduceMotion).toBe(false);
     localStorage.setItem(
-      "adn-settings",
+      "adnroseus-settings",
       JSON.stringify({
         state: { reduceMotion: true, highContrast: false, sensitivity: 1 },
         version: 0,

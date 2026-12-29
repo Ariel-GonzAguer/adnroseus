@@ -63,10 +63,10 @@ export function StartMenu({ onOpenSettings }: MenuProps) {
   return (
     <Dialog title="Main menu" labelledBy="start-menu-title">
       <p id="start-menu-title" className="text-4xl font-bold tracking-tight text-zinc-100">
-        ADN
+        adnroseus
       </p>
       <p className="max-w-md text-center text-zinc-400">
-        Un FPS de laboratorio donde los organismos mutan al recibir daño.
+        El organismo abisal sanguis roseus muta al recibir daño. Detenelo.
       </p>
       <button type="button" className={menuButton} onClick={() => useGameStore.getState().start()}>
         Start

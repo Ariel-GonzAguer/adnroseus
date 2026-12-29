@@ -29,7 +29,7 @@ describe("App phase routing and accessibility", () => {
   it("renders the start menu with title and Start button", () => {
     render(<App />);
     expect(screen.getByRole("dialog")).toBeInTheDocument();
-    expect(screen.getByText("ADN")).toBeInTheDocument();
+    expect(screen.getByText("adnroseus")).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Start" })).toBeInTheDocument();
   });
 
@@ -83,14 +83,14 @@ describe("App phase routing and accessibility", () => {
     useGameStore.setState({ phase: "playing", score: 120, wave: 2, life: 80, ammo: 33 });
     render(<App />);
     fireEvent(window, new window.KeyboardEvent("keydown", { key: "Escape" })); // pause
-    const saved = JSON.parse(localStorage.getItem("adn-saved-run") ?? "null");
+    const saved = JSON.parse(localStorage.getItem("adnroseus-saved-run") ?? "null");
     expect(saved).toEqual({ wave: 2, score: 120, life: 80, ammo: 33 });
 
     fireEvent(window, new window.KeyboardEvent("keydown", { key: "Escape" })); // resume
     act(() => {
       useGameStore.getState().takeDamage(200); // dies while playing -> gameOver
     });
-    expect(localStorage.getItem("adn-saved-run")).toBeNull();
+    expect(localStorage.getItem("adnroseus-saved-run")).toBeNull();
   });
 
   it("keeps the game functional offline (remote submission marked failed)", () => {

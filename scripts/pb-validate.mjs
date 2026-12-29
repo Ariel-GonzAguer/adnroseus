@@ -87,7 +87,7 @@ r = await fetch(`${BASE}/api/collections/players/records`, {
   headers: { "content-type": "application/json" },
   body: JSON.stringify({ username: user2, password: pass2, passwordConfirm: pass2 }),
 });
-const p2 = await j(r);
+await j(r);
 r = await fetch(`${BASE}/api/collections/players/auth-with-password`, {
   method: "POST",
   headers: { "content-type": "application/json" },

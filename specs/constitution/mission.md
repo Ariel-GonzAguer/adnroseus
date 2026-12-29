@@ -2,7 +2,7 @@
 
 ## Overview
 
-ADN es un shooter en primera persona (FPS) con estética retro oscura basado en el repositorio `mysterious-organism`. Los enemigos son organismos cuyo genoma (arreglo de 15 bases A/T/C/G) muta según la lógica del repo original (`mutate`, `compareDNA`, `willLikelySurvive`), y esas mutaciones determinan sus stats en combate. Sirve a jugadores que buscan una experiencia arcade corta, accesible y jugable desde el navegador, tanto en desktop como en móvil.
+adnroseus es un shooter en primera persona (FPS) con estética retro oscura basado en el repositorio `mysterious-organism`. El juego gira alrededor de _sanguis roseus_ (S. roseus), un organismo abisal encontrado junto a vents hidrotermales cuyo genoma (arreglo de 15 bases A/T/C/G) muta según la lógica del repo original (`mutate`, `compareDNA`, `willLikelySurvive`), y esas mutaciones determinan sus stats en combate. Sirve a jugadores que buscan una experiencia arcade corta, accesible y jugable desde el navegador, tanto en desktop como en móvil.
 
 ## Motivation
 

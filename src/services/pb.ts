@@ -69,9 +69,9 @@ export class PbServiceError extends Error {
 }
 
 /** localStorage key of the silently created player credentials. */
-export const CREDENTIALS_KEY = "adn-pb-credentials";
+export const CREDENTIALS_KEY = "adnroseus-pb-credentials";
 /** localStorage key prefix of the saved-run record id (suffixed per player). */
-export const RUN_ID_KEY = "adn-run-id";
+export const RUN_ID_KEY = "adnroseus-run-id";
 
 /** Reads the instance URL from Vite env (undefined outside Vite too). */
 function envUrl(): string | undefined {

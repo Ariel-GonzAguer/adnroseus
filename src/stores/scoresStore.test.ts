@@ -50,7 +50,7 @@ describe("useScoresStore", () => {
 
   it("persists to localStorage", () => {
     useScoresStore.getState().addEntry({ score: 250, wave: 2, name: "Ana" });
-    const raw = localStorage.getItem("adn-scores");
+    const raw = localStorage.getItem("adnroseus-scores");
     expect(raw).not.toBeNull();
     expect(raw).toContain('"score":250');
     expect(raw).toContain("Ana");

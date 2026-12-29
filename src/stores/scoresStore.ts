@@ -114,7 +114,7 @@ export const useScoresStore = create<ScoresState>()(
       clear: () => set({ entries: [] }),
     }),
     {
-      name: "adn-scores",
+      name: "adnroseus-scores",
       // Only the board is persisted; remoteStatus is session state.
       partialize: (state) => ({ entries: state.entries }),
     },
