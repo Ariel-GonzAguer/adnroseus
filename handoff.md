@@ -78,14 +78,14 @@ accesibilidad. Spec: `specs/2026-12-29-visual-abisal/`.
 
 ## Verification
 
-| Check | Result | Evidence |
-| --- | --- | --- |
-| `pnpm test` | PASS | 177/177 en 23 archivos |
-| `pnpm typecheck` / `lint` / `format:check` / `build` | PASS | todos en 0; sprites y fuente en dist |
-| Validator independiente (2 rondas) | PASS | ronda 1: FAIL (chroma-key residual, subset de fuente, scanlines en reduce-motion, mutación faltante); ronda 2: PASS con reservas (ver validation.md) |
-| `node .../trace.js visual-abisal` | PASS | sin issues de trazabilidad |
-| `node .../status.js` | PASS | state validated, 6/6 VAL PASS, 0 blocking |
-| Capturas Chrome DevTools (menu-final, ingame-final) | PASS | look abisal confirmado en desktop y móvil; ningún organismo en cuadro (enemigos idle sin LOS), billboard cubierto por tests de píxeles |
+| Check                                                | Result | Evidence                                                                                                                                             |
+| ---------------------------------------------------- | ------ | ---------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `pnpm test`                                          | PASS   | 177/177 en 23 archivos                                                                                                                               |
+| `pnpm typecheck` / `lint` / `format:check` / `build` | PASS   | todos en 0; sprites y fuente en dist                                                                                                                 |
+| Validator independiente (2 rondas)                   | PASS   | ronda 1: FAIL (chroma-key residual, subset de fuente, scanlines en reduce-motion, mutación faltante); ronda 2: PASS con reservas (ver validation.md) |
+| `node .../trace.js visual-abisal`                    | PASS   | sin issues de trazabilidad                                                                                                                           |
+| `node .../status.js`                                 | PASS   | state validated, 6/6 VAL PASS, 0 blocking                                                                                                            |
+| Capturas Chrome DevTools (menu-final, ingame-final)  | PASS   | look abisal confirmado en desktop y móvil; ningún organismo en cuadro (enemigos idle sin LOS), billboard cubierto por tests de píxeles               |
 
 ## Next steps
 
