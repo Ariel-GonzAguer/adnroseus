@@ -5,8 +5,8 @@
 - Updated (UTC): 2026-12-29
 - Author: sdd-dl orquestador (OpenCode, GLM 5.3 Flash)
 - Project directory: C:\Users\arieg\OneDrive\Escritorio\Ariel\projects\2026-proyectos\experimental-y-otros\adn
-- Git branch / HEAD: main @ 6f3b214 (sin rama de feature: trabajo directo en main, sin commits de Phase 7)
-- Status: WAITING_APPROVAL
+- Git branch / HEAD: main @ d6b9aa6 (feat phase 7: 2fb7bc5, release: d6b9aa6)
+- Status: COMPLETE
 
 ## Original objective
 
@@ -16,13 +16,12 @@ accesibilidad. Spec: `specs/2026-12-29-visual-abisal/`.
 
 ## Current state
 
-- state.md: `validated`. VALID-030..035: 6/6 PASS con evidencia en
-  `specs/2026-12-29-visual-abisal/validation.md`. trace.js sin issues;
-  status.js: 15/15 TASKs, 7/7 checks, 0 blocking.
-- Todo el trabajo de Phase 7 está SIN COMMIT en main (24 rutas en git status).
-- CHANGELOG.md ya tiene la entrada [0.5.0] escrita (sin commit).
-- Falta: aprobación de Ariel para commitear, bump 0.5.0, marcar roadmap y
-  cerrar `merged`.
+- state.md: `merged`. Phase 7 cerrada: VALID-030..035 6/6 PASS, suite 177/177,
+  typecheck/lint/format/build 0, roadmap marcada [x], changelog 0.5.0.
+- Commits en main: `2fb7bc5 feat: abyssal visual identity (phase 7)` (código,
+  assets, specs, changelog, version.ts) y `d6b9aa6 chore(release): 0.5.0`
+  (package.json). Solo `.impeccable-shots/` queda sin trackear.
+- Deploy pendiente: lo corre Ariel con `pnpm deploy:netlify`.
 
 ## Decisions and constraints
 
@@ -90,20 +89,14 @@ accesibilidad. Spec: `specs/2026-12-29-visual-abisal/`.
 
 ## Next steps
 
-1. Pedir aprobación a Ariel y, si la da: bump `package.json` a 0.5.0, commits
-   sugeridos: `feat: abyssal visual identity (phase 7)` (código + assets +
-   specs + changelog) o dividir assets/specs; luego `chore(release): 0.5.0`.
-2. Marcar Phase 7 [x] en `specs/constitution/roadmap.md` y pasar
-   `specs/2026-12-29-visual-abisal/state.md` a `merged`.
-3. Decidir si `.impeccable-shots/` va a .gitignore.
-4. Deploy: lo corre Ariel (`pnpm deploy:netlify`) y se verifica version.json,
-   sw.js y sprites en producción.
-5. Phase 6 (intro cinematic): spec SDD propia cuando los videos de SandBase
+1. Deploy: correr `pnpm deploy:netlify` (Ariel) y verificar en producción:
+   versión 0.5.0, sprites servidos (`/sprites/*.png`), fuente y sw.js v2.
+2. Phase 6 (intro cinematic): spec SDD propia cuando los videos de SandBase
    estén listos.
+3. Opcional: agregar `.impeccable-shots/` a .gitignore.
 
 ## Risks and blockers
 
-- Bloqueo actual: aprobación humana para commit/cierre (WAITING_APPROVAL).
 - El billboard no fue capturado con un enemigo en cuadro (IA idle sin línea de
   vista con el jugador quieto); la evidencia del render con sprites reales es
   automatizada (render.test.ts). Verificación visual pendiente en partida real
