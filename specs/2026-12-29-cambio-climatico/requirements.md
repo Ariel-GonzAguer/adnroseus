@@ -90,6 +90,21 @@ typecheck, el lint, el format y el build quedan en 0.
 - [ ] El render no agrega draw calls por frame (test con ctx espía: mismo conteo que antes de la fase).
 - [ ] `runs`/leaderboard siguen guardando/restaurando sin campos nuevos obligatorios (tests existentes en verde).
 
+### REQ-052 — Contador de gatos encontrados (agregado por change control)
+
+Contador persistente por navegador de cuántos gatos naranjas de curación rescató quien
+juega: suma 1 en cada recogida (junto al `heal` existente, sin tocar el modelo del gato ni
+el gameplay) y se muestra en el menú principal ("Gatos encontrados: N"). Almacenamiento en
+localStorage con degradación silenciosa, igual que el progreso de bitácoras. No se guarda en
+PocketBase ni viaja en `runs`/scores.
+
+**Acceptance criteria**:
+
+- [ ] Servicio puro `loadCatsRescued`/`saveCatsRescued`/`rememberCatRescued` con round-trip y sanitización de valores inválidos (test).
+- [ ] El contador degrada en silencio si localStorage falla: el juego sigue corriendo (test).
+- [ ] Recoger el gato en el engine suma exactamente 1 al contador persistente (hook en `updateCat`, junto a `heal`).
+- [ ] El menú principal muestra "Gatos encontrados: N" (`data-testid="cats-counter"`) con el valor persistido, y N = 0 en un navegador nuevo (test).
+
 ## Assumptions
 
 - El medidor y el acoplamiento a mutación viven en un módulo puro (`src/game/climate.ts`) testeable sin Phaser.
@@ -121,7 +136,15 @@ Decisiones de implementación cerradas en el clarification gate (2026-12-29, 0 b
 
 ## Change log
 
-(vacío; solo después de aprobación)
+- 2026-12-29: REQ-052 (contador de gatos encontrados) agregado por change control a pedido
+  de Ariel y aprobado en el mismo mensaje ("agreguemos también un contador de cuantos gatos
+  se han encontrado el jugador/a"). Alcance: servicio de contador + hook en `updateCat` +
+  línea en el menú principal. No afecta a REQ-047..051 ni a sus VALs.
+- 2026-12-29: cambio de presentación aprobado por Ariel en conversación (no agrega REQ): el
+  leaderboard y el listado de bitácoras pasan de estar siempre visibles en el menú a abrirse
+  como popovers accesibles (dialog con focus trap, Escape y botón Cerrar) desde sus botones;
+  el menú pasa a columna única alineada a la izquierda en desktop (`wide` lg:max-w-2xl) con
+  título grande. Tests de menú actualizados en consecuencia.
 
 ## Decisions
 

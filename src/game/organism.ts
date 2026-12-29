@@ -39,6 +39,16 @@ export const ORGANISM_RADIUS = 0.3;
 /** Score awarded per kill. */
 export const KILL_SCORE = 100;
 
+/** Grid units: maximum distance a shot can reach. */
+export const SHOT_RANGE = 12;
+
+/**
+ * Fraction of the player's FOV the shot cone spans on each side of the aim:
+ * fov/6 = +-10 degrees with the default 60° FOV, so hits require pointing at
+ * (or very near) the target instead of firing into the void.
+ */
+export const SHOT_CONE_FOV_RATIO = 6;
+
 /**
  * Creates an organism from the Phase 1 DNA logic.
  *
@@ -312,15 +322,22 @@ export class OrganismManager {
    *
    * @param playerPos Player position.
    * @param dir Look direction in radians.
-   * @param fov Field of view in radians (cone = fov/3 around dir).
+   * @param fov Field of view in radians (cone = fov/SHOT_CONE_FOV_RATIO around dir).
    * @param damage Damage per shot.
    * @returns Number of organisms hit (for the hit marker).
+   *
+   * @example
+   * ```ts
+   * // Player at (10.5, 10.5) aiming +x: a target 15° off the aim at
+   * // distance 6 is NOT hit (cone is +-10°), one 8° off is.
+   * manager.applyShot({ x: 10.5, y: 10.5 }, 0, Math.PI / 3, 12)
+   * ```
    */
   applyShot(playerPos: Vec2, dir: number, fov: number, damage: number): number {
-    const maxAngle = fov / 3;
+    const maxAngle = fov / SHOT_CONE_FOV_RATIO;
     let hits = 0;
     for (const org of this.organisms) {
-      if (distance(org.pos, playerPos) > 14) continue;
+      if (distance(org.pos, playerPos) > SHOT_RANGE) continue;
       const off = Math.abs(angleOffset(dir, playerPos, org.pos));
       if (off > maxAngle) continue;
       if (!hasLineOfSight(this.map, playerPos, org.pos)) continue;

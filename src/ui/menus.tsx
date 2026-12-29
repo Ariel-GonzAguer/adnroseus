@@ -3,7 +3,7 @@
  * the canvas. All dialogs trap focus (via `useFocusTrap`), are labelled and
  * are fully keyboard-operable.
  */
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { useFocusTrap } from "./FocusTrap";
 import { Leaderboard } from "./Leaderboard";
 import { AmbientBackground } from "./AmbientBackground";
@@ -11,10 +11,11 @@ import { version } from "../constants/version";
 import { useGameStore } from "../stores/gameStore";
 import { latestEntry, useScoresStore } from "../stores/scoresStore";
 import { peekSavedRun } from "../services/savedRun";
+import { loadCatsRescued } from "../services/catCounter";
 import { loadCredentials, validateUsername } from "../services/pb";
 import { gameOverLine, premiseShort } from "../content/lore";
 import { climateGameOverLine, climateHook } from "../content/climateCopy";
-import { ClimateLogsPanel } from "./ClimateLogDialog";
+import { ClimateLogsButton, ClimateLogsList } from "./ClimateLogDialog";
 
 /** Shared props of every menu dialog. */
 interface MenuProps {
@@ -34,10 +35,13 @@ function Dialog({
   title,
   children,
   labelledBy,
+  wide = false,
 }: {
   title: string;
   children: React.ReactNode;
   labelledBy: string;
+  /** Widen the dialog on desktop (landing layout). */
+  wide?: boolean;
 }) {
   const ref = useFocusTrap<HTMLDivElement>(true);
   return (
@@ -49,7 +53,7 @@ function Dialog({
         role="dialog"
         aria-modal="true"
         aria-labelledby={labelledBy}
-        className={`${membraneFrame} relative z-10 flex max-h-full w-full max-w-lg flex-col items-center gap-5 overflow-y-auto p-8`}
+        className={`${membraneFrame} relative z-10 flex max-h-full w-full flex-col items-center gap-5 overflow-y-auto p-6 sm:p-8 ${wide ? "max-w-lg lg:max-w-2xl lg:p-10" : "max-w-lg"}`}
       >
         {children}
         <h2 id={labelledBy} className="sr-only">
@@ -67,7 +71,57 @@ const secondaryButton =
   "rounded-[12px_6px_14px_8px/8px_14px_6px_12px] border border-bio-500/40 px-6 py-2 font-bold tracking-wide text-bio-300 uppercase transition-colors hover:border-bio-300 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-bio-300";
 
 /**
- * Start screen: title, play button, settings and the leaderboard.
+ * Popover opened from a menu (leaderboard, field logs): a second dialog
+ * layered over the menu, focus-trapped, closed with Escape or the Cerrar
+ * button.
+ *
+ * @param title Accessible name (rendered as a screen-reader-only heading).
+ * @param labelledBy Id of the visible popover heading.
+ * @param onClose Closes the popover.
+ * @param children Popover body.
+ *
+ * @example
+ * ```tsx
+ * <MenuPopover title="Leaderboard global" labelledBy="lb-title" onClose={close}>
+ *   <p id="lb-title">Leaderboard</p>
+ * </MenuPopover>
+ * ```
+ */
+function MenuPopover({
+  title,
+  labelledBy,
+  onClose,
+  children,
+}: {
+  title: string;
+  labelledBy: string;
+  onClose: () => void;
+  children: React.ReactNode;
+}) {
+  // Escape closes the popover; App's global handler owns pause/settings.
+  useEffect(() => {
+    function onKeyDown(e: KeyboardEvent) {
+      if (e.key === "Escape") onClose();
+    }
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, [onClose]);
+  return (
+    <Dialog title={title} labelledBy={labelledBy}>
+      {children}
+      <button type="button" className={secondaryButton} onClick={onClose}>
+        Cerrar
+      </button>
+    </Dialog>
+  );
+}
+
+/** Popovers the menus can open (null = none). */
+type MenuPopoverKind = "leaderboard" | "logs";
+
+/**
+ * Start screen: hero copy, play actions and the on-demand popovers
+ * (leaderboard, field logs). Nothing data-heavy renders inline.
  *
  * @example
  * ```tsx
@@ -76,59 +130,63 @@ const secondaryButton =
  */
 export function StartMenu({ onOpenSettings }: MenuProps) {
   const [saved] = useState(peekSavedRun);
+  const [catsRescued] = useState(loadCatsRescued);
+  const [popover, setPopover] = useState<MenuPopoverKind | null>(null);
 
   return (
-    <Dialog title="Main menu" labelledBy="start-menu-title">
-      <p
-        id="start-menu-title"
-        className="font-display text-3xl text-sanguis-400 drop-shadow-[0_0_14px_rgba(255,77,109,0.55)] sm:text-4xl"
-      >
-        adnroseus
-      </p>
-      <p
-        data-testid="climate-hook"
-        className="max-w-md text-center text-sm font-bold text-zinc-100"
-      >
-        {climateHook}
-      </p>
-      <p
-        data-testid="start-premise"
-        className="max-w-md text-center text-sm leading-relaxed text-zinc-100"
-      >
-        {premiseShort}
-      </p>
-      <button type="button" className={menuButton} onClick={() => useGameStore.getState().start()}>
-        Start
-      </button>
-      {saved && (
-        <button
-          type="button"
-          className={secondaryButton}
-          onClick={() => useGameStore.getState().restore(saved)}
+    <Dialog title="Main menu" labelledBy="start-menu-title" wide>
+      <div className="flex w-full min-w-0 flex-col items-center gap-4 text-center lg:items-start lg:text-left">
+        <p
+          id="start-menu-title"
+          className="font-display text-3xl text-sanguis-400 drop-shadow-[0_0_14px_rgba(255,77,109,0.55)] sm:text-4xl lg:text-5xl"
         >
-          Continuar (wave {saved.wave} · {saved.score} pts)
-        </button>
-      )}
-      <div className="flex gap-3">
-        <button type="button" className={secondaryButton} onClick={onOpenSettings}>
-          Ajustes
-        </button>
-        <button
-          type="button"
-          className={secondaryButton}
-          onClick={() =>
-            document.getElementById("leaderboard-panel")?.scrollIntoView({ block: "nearest" })
-          }
-        >
-          Leaderboard
-        </button>
+          adnroseus
+        </p>
+        <p data-testid="climate-hook" className="max-w-md text-sm font-bold text-zinc-100">
+          {climateHook}
+        </p>
+        <p data-testid="start-premise" className="max-w-md text-sm leading-relaxed text-zinc-100">
+          {premiseShort}
+        </p>
+        <div className="flex flex-col items-center gap-3 lg:items-start">
+          <button
+            type="button"
+            className={menuButton}
+            onClick={() => useGameStore.getState().start()}
+          >
+            Start
+          </button>
+          {saved && (
+            <button
+              type="button"
+              className={secondaryButton}
+              onClick={() => useGameStore.getState().restore(saved)}
+            >
+              Continuar (wave {saved.wave} · {saved.score} pts)
+            </button>
+          )}
+          <div className="flex flex-wrap justify-center gap-3 lg:justify-start">
+            <button type="button" className={secondaryButton} onClick={onOpenSettings}>
+              Ajustes
+            </button>
+            <button
+              type="button"
+              className={secondaryButton}
+              onClick={() => setPopover("leaderboard")}
+            >
+              Leaderboard
+            </button>
+            <ClimateLogsButton className={secondaryButton} onClick={() => setPopover("logs")} />
+          </div>
+        </div>
+        <p data-testid="cats-counter" className="text-xs text-bio-300/70">
+          Gatos encontrados: {catsRescued}
+        </p>
+        <p className="text-xs text-bio-300/60">
+          WASD mover · mouse girar · Espacio disparar · Esc pausa
+        </p>
       </div>
-      <ClimateLogsPanel />
-      <p className="text-xs text-bio-300/60">
-        WASD mover · mouse girar · Espacio disparar · Esc pausa
-      </p>
-      <Leaderboard />
-      <footer className="mt-2 flex flex-col items-center gap-1 text-xs text-bio-300/60">
+      <footer className="mt-2 flex w-full flex-col items-center gap-1 text-xs text-bio-300/60">
         <span data-testid="app-version">v{version}</span>
         <span>
           creado por{" "}
@@ -136,12 +194,36 @@ export function StartMenu({ onOpenSettings }: MenuProps) {
             href="https://gatorojolab.com"
             target="_blank"
             rel="noreferrer"
-            className="text-sanguis-400 underline decoration-dotted hover:text-sanguis-300 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-sanguis-300"
+            className="text-sanguis-400 underline decoration-dotted hover:text-sanguis-300 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-sanguis-300"
           >
             Gato Rojo Lab
           </a>
         </span>
       </footer>
+      {popover === "leaderboard" && (
+        <MenuPopover
+          title="Leaderboard global"
+          labelledBy="leaderboard-popover-title"
+          onClose={() => setPopover(null)}
+        >
+          <p id="leaderboard-popover-title" className="font-display text-2xl text-bio-300">
+            Leaderboard
+          </p>
+          <Leaderboard />
+        </MenuPopover>
+      )}
+      {popover === "logs" && (
+        <MenuPopover
+          title="Bitácoras de campo"
+          labelledBy="climate-logs-popover-title"
+          onClose={() => setPopover(null)}
+        >
+          <p id="climate-logs-popover-title" className="font-display text-2xl text-bio-300">
+            Bitácoras
+          </p>
+          <ClimateLogsList />
+        </MenuPopover>
+      )}
     </Dialog>
   );
 }
@@ -155,6 +237,8 @@ export function StartMenu({ onOpenSettings }: MenuProps) {
  * ```
  */
 export function PauseMenu({ onOpenSettings }: MenuProps) {
+  const [logsOpen, setLogsOpen] = useState(false);
+
   return (
     <Dialog title="Paused" labelledBy="pause-menu-title">
       <p id="pause-menu-title" className="font-display text-2xl text-bio-300">
@@ -174,7 +258,7 @@ export function PauseMenu({ onOpenSettings }: MenuProps) {
         <button type="button" className={secondaryButton} onClick={onOpenSettings}>
           Ajustes
         </button>
-        <ClimateLogsPanel />
+        <ClimateLogsButton className={secondaryButton} onClick={() => setLogsOpen(true)} />
         <button
           type="button"
           className={secondaryButton}
@@ -183,6 +267,18 @@ export function PauseMenu({ onOpenSettings }: MenuProps) {
           Menú principal
         </button>
       </div>
+      {logsOpen && (
+        <MenuPopover
+          title="Bitácoras de campo"
+          labelledBy="pause-climate-logs-title"
+          onClose={() => setLogsOpen(false)}
+        >
+          <p id="pause-climate-logs-title" className="font-display text-2xl text-bio-300">
+            Bitácoras
+          </p>
+          <ClimateLogsList />
+        </MenuPopover>
+      )}
     </Dialog>
   );
 }
@@ -298,42 +394,44 @@ export function GameOverMenu({ onOpenSettings }: MenuProps) {
               ? (remoteError ?? "Sin conexión: score guardado solo local")
               : ""}
       </p>
-      <form
-        className="flex flex-col items-center gap-2"
-        onSubmit={(e) => {
-          e.preventDefault();
-          sendScore(remoteUsername ?? name);
-        }}
-      >
-        {authenticated ? (
-          <p className="text-sm text-zinc-100">
-            Jugador: <span data-testid="authenticated-username">{remoteUsername}</span>
-          </p>
-        ) : (
-          <>
-            <label htmlFor="player-name" className="sr-only">
-              Tu nombre para el leaderboard
-            </label>
-            <input
-              id="player-name"
-              name="player-name"
-              type="text"
-              maxLength={30}
-              value={name}
-              disabled={disabled}
-              onChange={(e) => {
-                setName(e.target.value);
-                setLocalError(null);
-              }}
-              placeholder="Tu nombre"
-              className="rounded-[12px_6px_14px_8px/8px_14px_6px_12px] border border-bio-500/40 bg-abyss-950 px-3 py-2 text-zinc-100 placeholder:text-bio-300/40 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-bio-300"
-            />
-          </>
-        )}
-        <button type="submit" className={secondaryButton} disabled={disabled}>
-          {submitLabel}
-        </button>
-      </form>
+      {remoteStatus !== "sent" && (
+        <form
+          className="flex flex-col items-center gap-2"
+          onSubmit={(e) => {
+            e.preventDefault();
+            sendScore(remoteUsername ?? name);
+          }}
+        >
+          {authenticated ? (
+            <p className="text-sm text-zinc-100">
+              Jugador: <span data-testid="authenticated-username">{remoteUsername}</span>
+            </p>
+          ) : (
+            <>
+              <label htmlFor="player-name" className="sr-only">
+                Tu nombre para el leaderboard
+              </label>
+              <input
+                id="player-name"
+                name="player-name"
+                type="text"
+                maxLength={30}
+                value={name}
+                disabled={disabled}
+                onChange={(e) => {
+                  setName(e.target.value);
+                  setLocalError(null);
+                }}
+                placeholder="Tu nombre"
+                className="rounded-[12px_6px_14px_8px/8px_14px_6px_12px] border border-bio-500/40 bg-abyss-950 px-3 py-2 text-zinc-100 placeholder:text-bio-300/40 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-bio-300"
+              />
+            </>
+          )}
+          <button type="submit" className={secondaryButton} disabled={disabled}>
+            {submitLabel}
+          </button>
+        </form>
+      )}
       {localError && (
         <p role="alert" data-testid="username-error" className="text-xs text-sanguis-300">
           {localError}

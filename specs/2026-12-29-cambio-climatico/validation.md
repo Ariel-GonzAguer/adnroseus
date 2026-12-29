@@ -36,7 +36,13 @@
 - [ ] Test ctx espía: mismo conteo de draw calls que la base
 - [ ] Tests de `runs`/leaderboard en verde sin campos nuevos
 
-## Manual checks
+### VAL-060 (REQ-052) — Contador de gatos encontrados
+
+- [ ] Tests del servicio: round-trip, sanitización, +1 por rescate, degradación silenciosa
+- [ ] Menú principal muestra el contador persistido (0 en navegador nuevo)
+- [ ] El hook del engine no cambia el `heal` ni el modelo del gato (regresión en verde)
+
+### Manual checks (verificación humana, sin VAL-ID)
 
 - [ ] Partida real: el HUD muestra pH/°C y una oleada avanzada se nota más difícil por mutaciones
 - [ ] Recorrido: recoger una bitácora y leerla (desktop y teclado)
@@ -50,6 +56,7 @@
 | VAL-057 | NOT EXECUTED | -         |
 | VAL-058 | NOT EXECUTED | -         |
 | VAL-059 | NOT EXECUTED | -         |
+| VAL-060 | NOT EXECUTED | -         |
 
 ## Definition of done
 

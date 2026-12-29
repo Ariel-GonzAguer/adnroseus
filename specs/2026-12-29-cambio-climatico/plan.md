@@ -33,3 +33,9 @@
 - [x] 51.1. Revisar `reduceMotion` y `highContrast` en medidor y diálogo (sin animación, contraste AA).
 - [x] 51.2. Test con ctx espía: mismo conteo de draw calls que antes de la fase.
 - [x] 51.3. `typecheck`, `test`, `lint`, `format`, `build` en 0; revisar tests de `runs`/leaderboard.
+
+## TASK-052 (REQ-052): Contador de gatos encontrados (change control)
+
+- [x] 52.1. `src/services/catCounter.ts` con `loadCatsRescued`/`saveCatsRescued`/`rememberCatRescued`; tests de round-trip, sanitización y degradación silenciosa.
+- [x] 52.2. Hook en el engine: al recoger el gato, `rememberCatRescued()` junto al `heal` existente.
+- [x] 52.3. Menú principal: "Gatos encontrados: N" (`data-testid="cats-counter"`) leído de localStorage; test con 0 y con valor persistido.

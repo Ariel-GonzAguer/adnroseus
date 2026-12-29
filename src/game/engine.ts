@@ -21,6 +21,7 @@ import {
 } from "./pickup";
 import { CLIMATE_LOGS } from "../content/climateLogs";
 import { unreadLogs } from "../services/readLogs";
+import { rememberCatRescued } from "../services/catCounter";
 import { useClimateStore } from "../stores/climateStore";
 import { externalInput } from "./touchInput";
 
@@ -42,6 +43,26 @@ export const MUZZLE_FLASH_MS = 60;
 export const HIT_MARKER_MS = 80;
 /** Mouse look sensitivity (radians per pixel of movementX). */
 export const MOUSE_SENSITIVITY = 0.0022;
+
+/**
+ * Whether the Phaser keyboard plugin should own key events: only while the
+ * run is being played and no field-log dialog is open. Disabled otherwise,
+ * WASD/Space reach the focused element (e.g. typing the leaderboard name on
+ * the game-over screen) instead of being preventDefault-ed by Phaser.
+ *
+ * @param phase Current game phase.
+ * @param readingLog Whether a field-log dialog is open.
+ * @returns True when the keyboard should capture game keys.
+ *
+ * @example
+ * ```ts
+ * keyboardEnabled("playing", false) // true
+ * keyboardEnabled("gameOver", false) // false (typing works)
+ * ```
+ */
+export function keyboardEnabled(phase: GamePhase, readingLog: boolean): boolean {
+  return phase === "playing" && !readingLog;
+}
 
 /**
  * Whether the weapon fires this frame: intent + expired cooldown + ammo.
@@ -181,6 +202,8 @@ export class GameScene extends Phaser.Scene {
   private lastCatSpawnAt = 0;
   /** Climate field logs still to collect this run: id + world position. */
   private climateLogs: Array<{ id: string; pos: { x: number; y: number } }> = [];
+  /** Store subscription that toggles the Phaser keyboard (see create). */
+  private unsubscribeKeyboard: (() => void) | null = null;
 
   constructor() {
     super("game");
@@ -220,6 +243,22 @@ export class GameScene extends Phaser.Scene {
     if (store.phase !== "playing") store.start();
     store.setWave(this.manager.wave);
     this.spawnClimateLogs();
+    // Phaser owns WASD/Space only while really playing (see keyboardEnabled):
+    // typing in the game-over input or reading a field log gets the keys back.
+    const keyboard = this.input.keyboard;
+    if (keyboard) {
+      keyboard.enabled = keyboardEnabled(store.phase, store.readingLog);
+      this.unsubscribeKeyboard = useGameStore.subscribe((state) => {
+        const enabled = keyboardEnabled(state.phase, state.readingLog);
+        if (keyboard.enabled === enabled) return;
+        keyboard.enabled = enabled;
+        if (enabled) keyboard.resetKeys(); // keys released while disabled are stale
+      });
+      this.events.once(Phaser.Scenes.Events.DESTROY, () => {
+        this.unsubscribeKeyboard?.();
+        this.unsubscribeKeyboard = null;
+      });
+    }
   }
 
   /** Phaser lifecycle: per-frame update. */
@@ -296,6 +335,7 @@ export class GameScene extends Phaser.Scene {
     const d = distance(this.cat.pos, this.player.pos);
     if (d <= CAT_PICKUP_RADIUS) {
       store.heal(CAT_HEAL_AMOUNT);
+      rememberCatRescued();
       this.cat = { pos: { x: -1, y: -1 }, active: false };
       this.lastCatSpawnAt = this.now;
     }

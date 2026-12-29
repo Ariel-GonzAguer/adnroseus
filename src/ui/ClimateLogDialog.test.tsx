@@ -6,7 +6,7 @@
 import { render, screen, fireEvent } from "@testing-library/react";
 import { beforeEach, describe, expect, it } from "vitest";
 import { createCanvas } from "@napi-rs/canvas";
-import { ClimateLogDialog, ClimateLogsPanel } from "./ClimateLogDialog";
+import { ClimateLogDialog, ClimateLogsButton, ClimateLogsList } from "./ClimateLogDialog";
 import { CLIMATE_LOGS } from "../content/climateLogs";
 import { useClimateStore } from "../stores/climateStore";
 import { useGameStore } from "../stores/gameStore";
@@ -66,16 +66,25 @@ describe("ClimateLogDialog", () => {
   });
 });
 
-describe("ClimateLogsPanel", () => {
+describe("ClimateLogsButton + ClimateLogsList", () => {
   beforeEach(() => {
     localStorage.clear();
     useClimateStore.setState({ readIds: [], openLogId: null });
   });
 
-  it("shows the collected count and marks found vs missing logs", () => {
+  it("button shows the collected count and opens the popover on click", () => {
     useClimateStore.setState({ readIds: ["vents", "arrecifes"] });
-    render(<ClimateLogsPanel />);
-    expect(screen.getByTestId("climate-logs-toggle")).toHaveTextContent("Bitácoras (2/4)");
+    let opened = 0;
+    render(<ClimateLogsButton className="x" onClick={() => opened++} />);
+    const button = screen.getByTestId("climate-logs-toggle");
+    expect(button).toHaveTextContent("Bitácoras (2/4)");
+    fireEvent.click(button);
+    expect(opened).toBe(1);
+  });
+
+  it("list marks found vs missing logs (rendered inside the popover)", () => {
+    useClimateStore.setState({ readIds: ["vents", "arrecifes"] });
+    render(<ClimateLogsList />);
     const list = screen.getByTestId("climate-logs-list");
     expect(list.textContent).toContain("Chimeneas hidrotermales · encontrada");
     expect(list.textContent).toContain("Acidificación · sin descubrir");

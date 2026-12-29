@@ -86,39 +86,57 @@ export function ClimateLogDialog() {
 }
 
 /**
- * Collapsible list of the collected field logs for the menus: shows every
- * entry, marking the ones found in this browser. Native `<details>` keeps
- * it keyboard-accessible with zero extra JS.
+ * Menu button that opens the collected-logs popover: shows the found count
+ * (n of total) so the player always knows their progress.
+ *
+ * @param onClick Opens the popover (owned by the parent menu).
+ * @param className Button styling (the menus pass their secondary style).
  *
  * @example
  * ```tsx
- * <ClimateLogsPanel /> // inside StartMenu / PauseMenu
+ * <ClimateLogsButton className={secondaryButton} onClick={() => setPopover("logs")} />
  * ```
  */
-export function ClimateLogsPanel() {
+export function ClimateLogsButton({
+  onClick,
+  className,
+}: {
+  onClick: () => void;
+  className: string;
+}) {
+  const readIds = useClimateStore((s) => s.readIds);
+  return (
+    <button type="button" onClick={onClick} className={className} data-testid="climate-logs-toggle">
+      Bitácoras ({readIds.length}/{CLIMATE_LOGS.length})
+    </button>
+  );
+}
+
+/**
+ * List of every field log, marking the ones found in this browser. Rendered
+ * inside the logs popover opened from the menus.
+ *
+ * @example
+ * ```tsx
+ * <ClimateLogsList />
+ * ```
+ */
+export function ClimateLogsList() {
   const readIds = useClimateStore((s) => s.readIds);
   const read = new Set(readIds);
   return (
-    <details className="w-full">
-      <summary
-        className={`${secondaryButton} inline-block cursor-pointer list-none text-center`}
-        data-testid="climate-logs-toggle"
-      >
-        Bitácoras ({read.size}/{CLIMATE_LOGS.length})
-      </summary>
-      <ul
-        data-testid="climate-logs-list"
-        className="mt-3 flex flex-col gap-1 text-sm text-zinc-100"
-      >
-        {CLIMATE_LOGS.map((log) => (
-          <li key={log.id}>
-            {log.title}
-            <span className="text-xs text-bio-300/70">
-              {read.has(log.id) ? " · encontrada" : " · sin descubrir"}
-            </span>
-          </li>
-        ))}
-      </ul>
-    </details>
+    <ul
+      data-testid="climate-logs-list"
+      className="flex w-full flex-col gap-1 text-left text-sm text-zinc-100"
+    >
+      {CLIMATE_LOGS.map((log) => (
+        <li key={log.id}>
+          {log.title}
+          <span className="text-xs text-bio-300/70">
+            {read.has(log.id) ? " · encontrada" : " · sin descubrir"}
+          </span>
+        </li>
+      ))}
+    </ul>
   );
 }

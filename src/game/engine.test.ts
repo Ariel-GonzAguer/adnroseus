@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { createCanvas } from "@napi-rs/canvas";
-import { buildLabMap } from "./map";
+import { buildLabMap, type WorldMap } from "./map";
 import {
   createOrganism,
   damageOrganism,
@@ -34,6 +34,7 @@ const {
   MUZZLE_FLASH_MS,
   HIT_MARKER_MS,
   initialWave,
+  keyboardEnabled,
 } = await import("./engine");
 
 describe("createOrganism", () => {
@@ -228,6 +229,57 @@ describe("OrganismManager", () => {
 
     expect(hidden.life).toBe(before);
     expect(hasLineOfSight(map, { x: 2.5, y: 2.5 }, hidden.pos)).toBe(false);
+  });
+});
+
+describe("applyShot tuning (narrow cone + range)", () => {
+  const FOV = Math.PI / 3;
+  const open: WorldMap = Array.from({ length: 20 }, () => Array.from({ length: 20 }, () => 0));
+  const player = { x: 10.5, y: 10.5 };
+
+  it("misses a target 15° off the aim (cone is +-10°)", () => {
+    const manager = new OrganismManager(open);
+    manager.spawnWave();
+    const wide = manager.all[0];
+    const angle = (15 * Math.PI) / 180;
+    wide.pos = { x: player.x + 6 * Math.cos(angle), y: player.y + 6 * Math.sin(angle) };
+    const before = wide.life;
+
+    expect(manager.applyShot(player, 0, FOV, 5)).toBe(0);
+    expect(wide.life).toBe(before);
+  });
+
+  it("hits a target close to the aim (8° off)", () => {
+    const manager = new OrganismManager(open);
+    manager.spawnWave();
+    const target = manager.all[0];
+    const angle = (8 * Math.PI) / 180;
+    target.pos = { x: player.x + 6 * Math.cos(angle), y: player.y + 6 * Math.sin(angle) };
+    const before = target.life;
+
+    expect(manager.applyShot(player, 0, FOV, 5)).toBe(1);
+    expect(target.life).toBeLessThan(before);
+  });
+
+  it("does not reach targets beyond SHOT_RANGE (13 cells)", () => {
+    const manager = new OrganismManager(open);
+    manager.spawnWave();
+    const far = manager.all[0];
+    far.pos = { x: player.x + 13, y: player.y };
+    const before = far.life;
+
+    expect(manager.applyShot(player, 0, FOV, 5)).toBe(0);
+    expect(far.life).toBe(before);
+  });
+});
+
+describe("keyboardEnabled (Phaser keys must not eat typing)", () => {
+  it("is enabled only while playing and not reading a field log", () => {
+    expect(keyboardEnabled("playing", false)).toBe(true);
+    expect(keyboardEnabled("playing", true)).toBe(false);
+    expect(keyboardEnabled("paused", false)).toBe(false);
+    expect(keyboardEnabled("gameOver", false)).toBe(false); // typing the name works
+    expect(keyboardEnabled("menu", false)).toBe(false);
   });
 });
 

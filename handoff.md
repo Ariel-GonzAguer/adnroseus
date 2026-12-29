@@ -2,117 +2,137 @@
 
 ## Metadata
 
-- Updated (UTC): 2026-12-29T22:45:00Z
+- Updated (UTC): 2026-12-30 (re-verificado al cerrar el día)
 - Author: sdd-dl orquestador (OpenCode, GLM 5.3 Flash)
 - Project directory: C:\Users\arieg\OneDrive\Escritorio\Ariel\projects\2026-proyectos\experimental-y-otros\adn
-- Git branch / HEAD: main 6f8b1a2 (feat climate, auto-commit intermedio); e8d5e11 (fix topes), fe58ee9 (release 0.8.0), d75eff1 (feat phase 10)
-- Status: IN_PROGRESS
+- Git branch / HEAD: main `35a2782` (feat: implement climate change features, TASK-047..051); detrás: `6f8b1a2` (climate core), `e8d5e11` (fix topes), `fe58ee9` (release 0.8.0), `d75eff1` (feat phase 10). Auto-committer activo: verificar `git log` al retomar.
+- Working tree sin commitear (la última tanda: popovers, REQ-052, fixes de disparo/teclado/botón, copy "encontrados"): `M src/game/{engine,engine.test,organism}.ts`, `M src/ui/{menus,menus.test,ClimateLogDialog,ClimateLogDialog.test}.tsx`, `M specs/2026-12-29-cambio-climatico/{plan,requirements,validation}.md`, `M handoff.md`, `?? src/services/catCounter.ts` y `catCounter.test.ts`. Suite en verde con exactamente este estado.
+- Status: IN_PROGRESS (parada del día a pedido de Ariel)
 
 ## Original objective
 
-Phase 11 del roadmap SDD de adnroseus (spec aprobada por Ariel:
-`specs/2026-12-29-cambio-climatico/`): medidor diegético de estrés oceánico
-por oleada, mutación acelerada por oleada, bitácoras de campo coleccionables
-con datos reales y fuentes, copy en landing/game over, todo accesible y
-offline. Antes: Phase 10 mergeada en 0.8.0 + fix de topes de scores
-(front `maxCoherentScore` y hook VPS).
+Phase 11 (cambio climático en el juego, `specs/2026-12-29-cambio-climatico/`)
+más una tanda de pedidos directos de Ariel: landing que aproveche el espacio
+horizontal, leaderboard y bitácoras como popovers, contador de gatos
+encontrados (REQ-052 por change control; copy ajustado por Ariel:
+"Gatos encontrados: N"), y 3 fixes (cono de disparo, WASD
+comidos por Phaser al escribir el nombre, botón Enviar score tras
+confirmación).
 
 ## Current state
 
-- `specs/2026-12-29-cambio-climatico/state.md`: `implemented`. TASK-047..051
-  completos (19/19), 0 bloqueantes, trazabilidad limpia. Pendiente:
-  validación de VAL-055..059.
-- El mecanismo de auto-commits de Ariel hizo un snapshot intermedio (6f8b1a2)
-  con gran parte del trabajo; el resto de la tanda (App.tsx, diálogo de
-  bitácora, climateCopy, sw v6, field-log.png, engine, specs) sigue sin
-  commitear pero todo en verde.
-- Validación pendiente: Ariel todavía no definió si la corro yo (como
-  Phase 10, con la desviación registrada) o si probamos subagente.
+- Phase 11 `implemented` con REQ-047..052: TASK-047..052 completos (22/22
+  checkboxes), VAL-055..060 con checks aún sin marcar, Results NOT EXECUTED.
+  0 bloqueantes, trazabilidad limpia (REQ-052 agregado por change control,
+  aprobado por Ariel, registrado en el change log de requirements.md).
+- Menú principal rehecho: columna única alineada a la izquierda en desktop
+  (`Dialog wide` = lg:max-w-2xl, título lg:text-5xl); leaderboard y bitácoras
+  se abren como popovers accesibles (Dialog con focus trap, Escape y Cerrar,
+  componente `MenuPopover`); contador "Gatos encontrados: N" visible.
+- Fixes de gameplay/UX aplicados y verificados.
+- Pendiente: validación de VAL-055..060 (Ariel definirá quién la corre),
+  changelog 0.9.0, commit de cierre, roadmap marcado, deploy.
 
 ## Decisions and constraints
 
 - Commits solo con aprobación explícita; nunca push a main sin pedirlo.
-- En este repo hay auto-commits periódicos (79c763c, 9724556, e8d5e11,
-  6f8b1a2): revisar `git log` antes de preguntar por un commit.
-- Regla de rendimiento: sin `filter`/`shadowBlur`/`getImageData`/
-  `createLinearGradient`/`Math.random` en el render hot path; la bitácora va
-  por el path de sprites existente (<= 3 drawImage por columna).
+- Auto-commits periódicos en este repo (autor Ariel-GonzAguer): revisar
+  `git log` antes de pedir/crear commits; el working tree es la fuente buena.
+- Popovers de menú: patrón `MenuPopover` (Dialog + Escape propio + botón
+  Cerrar); App handler de Escape sigue siendo el dueño de pausa/settings;
+  el ClimateLogDialog del pickup sigue siendo overlay independiente.
+- Balance de disparo (fijo hoy, ajustable): cono = fov/6 (±10° con FOV 60°)
+  y alcance `SHOT_RANGE = 12` celdas (antes fov/3 = ±20° y 14 celdas).
+- Teclado Phaser: `keyboardEnabled(phase, readingLog)` (pura) + subscribe en
+  `create` con `resetKeys()` al re-habilitar y cleanup en
+  `Phaser.Scenes.Events.DESTROY`. Solo captura WASD/etc. en playing.
 - status.js interpreta "BLOCKING" como bloqueo: usar "bloqueante"; separar
-  secciones "## Manual checks" con `###` sin VAL-ID.
-- `pnpm vitest ... 2>&1 | Select-String` imprime NativeCommandError cosmético:
-  usar `pnpm x *> file.txt` y leer el archivo.
-- Chrome de prueba: `--remote-debugging-port=9222 --user-data-dir=
-  C:\Users\arieg\AppData\Local\Temp\opencode\chrome-sdd-profile`; vite con
-  `--bypass-lock` si el lock quedó colgado.
+  "## Manual checks" con `###` sin VAL-ID (ya aplicado en esta spec).
+- PowerShell: `pnpm x 2>&1 | Select-String` da NativeCommandError cosmético;
+  usar `pnpm x *> file.txt` y leer el archivo. Vitest v5 no tiene
+  `--reporter=basic`.
+- Chrome de prueba: relanzar con `--remote-debugging-port=9222
+  --user-data-dir=C:\Users\arieg\AppData\Local\Temp\opencode\chrome-sdd-profile`;
+  vite con `--bypass-lock` si el lock quedó colgado (pid viejo).
 
 ## Changes made
 
-### Files (Phase 11)
+### Files (Phase 11 + pedidos del día)
 
-- `src/game/climate.ts` + `climate.test.ts`: `oceanStress(wave)` (pH 8.1→7.7,
-  anomalía 0→+2.0 °C, satura en oleada 10) y `stressMutations(wave)` (0 en
-  oleadas 1-2, +1 cada 2, tope 4), puros.
-- `src/game/organism.ts`: `applyStressMutations` y `spawnWave` aplica las
-  mutaciones extra re-derivando stats con vida llena; `damageOrganism`
-  intacto.
-- `src/ui/GameCanvas.tsx` + `hud.test.tsx`: medidor `hud-climate` (pH/°C +
-  aria-label) derivado de la wave y hint `hud-stress-hint` desde oleada 3.
-- `src/content/climateLogs.ts` + test: 4 bitácoras con datos reales y fuentes
-  (NOAA PMEL, IPCC SR15, IUCN, NOAA Ocean Exploration), bodies <= 220.
-- `src/game/pickup.ts` + test: `pickupSpots(count, map, random)` sin
-  reemplazo + `LOG_PICKUP_RADIUS`.
-- `src/services/readLogs.ts`: persistencia localStorage con degradación
-  silenciosa + `unreadLogs` puro.
+- `src/game/climate.ts` + test: `oceanStress` (pH 8.1→7.7, anomalía 0→+2.0 °C,
+  satura oleada 10) y `stressMutations` (0 en 1-2, +1 cada 2, tope 4).
+- `src/game/organism.ts`: `applyStressMutations` en `spawnWave`; `damageOrganism`
+  intacto; **fix balance**: `SHOT_RANGE = 12` y `SHOT_CONE_FOV_RATIO = 6`
+  exportados, `applyShot` con cono ±10° y alcance 12.
+- `src/game/engine.ts`: medidor/estrés ya estaba; bitácoras (spawn por partida,
+  recogida, dibujado por sprite path, `readingLog` congela update); manifest
+  `field-log`; **fix teclado**: `keyboardEnabled` + subscribe con resetKeys y
+  cleanup en DESTROY; hook `rememberCatRescued()` en `updateCat`.
+- `src/stores/gameStore.ts`: `readingLog` + `setReadingLog`.
+- `src/ui/GameCanvas.tsx` + hud.test: medidor `hud-climate` (pH/°C + aria-label,
+  token AA) y hint `hud-stress-hint` desde oleada 3.
+- `src/content/climateLogs.ts` + test: 4 bitácoras con fuentes reales.
+- `src/content/climateCopy.ts` + test: gancho landing + frase game over por
+  banda de estrés + lista negra de tono.
+- `src/game/pickup.ts` + test: `pickupSpots` sin reemplazo + `LOG_PICKUP_RADIUS`.
+- `src/services/readLogs.ts` + uso: persistencia de bitácoras con fallback.
+- `src/services/catCounter.ts` + test (REQ-052): contador de gatos encontrados.
 - `src/stores/climateStore.ts`: readIds/openLogId con hidratación.
-- `src/stores/gameStore.ts`: `readingLog` + `setReadingLog` (congela el
-  update del engine mientras se lee una bitácora).
-- `src/game/engine.ts`: coloca las bitácoras no leídas por partida
-  (una vez, `pickupSpots`), recogida al contacto, dibujado por el path de
-  sprites, `update` congela con `readingLog`, manifest con `field-log`.
-- `src/ui/ClimateLogDialog.tsx` + test: diálogo accesible (focus trap,
-  link de fuente, "Seguir") y `ClimateLogsPanel` (details con n/4) en
-  StartMenu y PauseMenu.
-- `src/App.tsx` + `App.test.tsx`: hidrata el store, Escape cierra la
-  bitácora sin pausar, render del overlay.
-- `src/content/climateCopy.ts` + test: gancho "El océano se calienta. Algo
-  despierta." y frase de game over por banda de estrés; lista negra de tono.
-- `src/ui/menus.tsx` + test: gancho en StartMenu, línea climática en
-  GameOverMenu, panel de bitácoras en ambos menús.
-- `scripts/generate-field-log.mjs` + `public/sprites/field-log.png` (64x64,
-  5.4 KB, procedural); `public/sw.js` en `adn-shell-v6`; test de manifest/SW
-  de Phase 10 actualizado a v6.
+- `src/ui/ClimateLogDialog.tsx` + test: overlay de pickup + `ClimateLogsButton`
+  y `ClimateLogsList` (el panel `<details>` se eliminó a favor de popovers).
+- `src/ui/menus.tsx` + tests: `MenuPopover`; StartMenu reescrito (wide, columna
+  izquierda, fila Ajustes/Leaderboard/Bitácoras, `cats-counter`, footer);
+  PauseMenu con popover de bitácoras; GameOverMenu **sin form tras `sent`**
+  (el botón Enviar score desaparece con la confirmación); lore/clima intactos.
+- `src/App.tsx` + test: hidrata climateStore, Escape cierra bitácora sin pausar,
+  overlay montado siempre.
+- `scripts/generate-field-log.mjs` + `public/sprites/field-log.png` (64², 5.4 KB);
+  `public/sw.js` en `adn-shell-v6`; test de manifest/SW actualizado a v6. Nota del
+  script: `ctx.roundRect` (Path2D no existe en Node/@napi-rs) y
+  `canvas.toBuffer("image/png")` (no `encode`).
+- `specs/2026-12-29-cambio-climatico/`: REQ-052 + TASK-052 + VAL-060 agregados
+  (change log con aprobación de Ariel), plan 22/22, state `implemented`.
 
 ### Environment or external systems
 
-- VPS pocketbase@adn: hook de scores con `maxCoherentScore` (Phase 10 fix).
-- Chrome DevTools MCP en 9222 + vite dev en 5173 (relanzados en la sesión).
+- VPS pocketbase@adn: hook de scores con fórmula perfect-run ×1.2, cap 2M
+  (verificado en vivo; backup pre-cambio en /tmp de la VPS).
+- Chrome DevTools MCP 9222 + vite 5173 relanzados varias veces en el día.
 
 ## Verification
 
-| Check | Result | Evidence |
-| --- | --- | --- |
-| `pnpm vitest run` | PASS | 342/342 en 32 archivos (+48: climate 9, pickup +4, engine +4, hud +5, App +1, menus +2, climateLogs 6, climateCopy 5, ClimateLogDialog 8, render-ocean +1) |
-| `pnpm typecheck` / `lint` / `format` / `build` | PASS | los 4 exit 0 (built in 1.06s) |
-| Partida real (Chrome DevTools MCP, localhost:5173) | PASS | HUD muestra "pH 8.1 · +0.0 °C" en Wave 1; landing con gancho "El océano se calienta. Algo despierta." y panel "Bitácoras (0/4)" con las 4 entradas "sin descubrir" |
-| `status.js` | PASS | state implemented, 19/19 tareas, 0 bloqueantes |
-| `trace.js 2026-12-29-cambio-climatico` | PASS | REQ-047..051 → TASK → VAL completos, sin issues |
-| Validación de la feature | NOT EXECUTED | VAL-055..059 pendientes (Ariel define quién corre la validación) |
+| Check                                          | Result       | Evidence                                                                                                                                                                                                      |
+| ---------------------------------------------- | ------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `pnpm vitest run`                              | PASS         | 354/354 en 33 archivos (última corrida del día)                                                                                                                                                               |
+| `pnpm typecheck` / `lint` / `format` / `build` | PASS         | los 4 exit 0 (built in 908ms)                                                                                                                                                                                 |
+| Partida real (Chrome DevTools MCP 1600x900)    | PASS         | HUD "pH 8.1 · +0.0 °C" en Wave 1; al agarrar el gato el contador pasó a "Gatos encontrados: 1" (persistido)                                                                                                   |
+| Menú en partida real                           | PASS         | leaderboard y bitácoras NO visibles por defecto; botón Leaderboard abre popover ("Top local" + Cerrar); botones: Start, Ajustes, Leaderboard, Bitácoras (n/4); columna izquierda en desktop con título grande |
+| Popovers accesibles                            | PASS         | tests: focus trap implícito por Dialog, Escape cierra logs-popover, Cerrar cierra leaderboard                                                                                                                 |
+| Cono de disparo                                | PASS         | tests: 15° fuera → miss, 8° → hit, 13 celdas → out of range; tests previos de pared/cono siguen                                                                                                               |
+| Teclado vs input                               | PASS         | `keyboardEnabled` unit test (playing true; gameOver/paused/menu/readingLog false); wiring con resetKeys                                                                                                       |
+| Botón Enviar score                             | PASS         | test: tras `sent` no existe ni botón ni input; tras `failed` vuelve y reintenta                                                                                                                               |
+| `status.js`                                    | PASS         | Feature cambio-climatico, state implemented, 22/22 tareas, 0 bloqueantes, exit 0 sin inconsistencias (re-verificado al cerrar)                                                                                |
+| `trace.js 2026-12-29-cambio-climatico`         | PASS         | REQ-047..052 → TASK → VAL completos, sin issues                                                                                                                                                               |
+| Validación de la feature                       | NOT EXECUTED | VAL-055..060 pendientes (Ariel define quién corre la validación)                                                                                                                                              |
 
 ## Next steps
 
-1. Validar VAL-055..059 (según lo que decida Ariel: orquestador con desviación
-   registrada, o subagente validator con modelo disponible).
-2. Changelog 0.9.0, aprobación de commit de cierre, roadmap marcado y merge.
-3. Deploy de Ariel (`pnpm deploy:netlify`) con 0.9.0 (sw v6 + field-log).
-4. Deuda Phase 10: re-medir fps en oleada avanzada; captura del game over.
+1. Validar VAL-055..060 (orquestador con desviación registrada o subagente
+   validator con modelo disponible, a elección de Ariel).
+2. Changelog 0.9.0 (Phase 11 + REQ-052 + fixes del día), aprobación de commit
+   de cierre, roadmap marcado, `state: merged`, deploy de Ariel.
+3. Deuda: re-medir fps en oleada avanzada (Phase 10), captura del game over
+   con lore, re-correr `scripts/pb-validate.mjs` tras la ventana de rate
+   limits para el 11/11 de cortesía.
+4. Balance de disparo: si ±10°/12 celdas se siente apretado o ancho en juego
+   real, ajustar `SHOT_CONE_FOV_RATIO` / `SHOT_RANGE` (organism.ts).
 
 ## Risks and blockers
 
-- Ninguno bloqueante. El auto-commit 6f8b1a2 es un snapshot intermedio: el
-  estado bueno es el working tree actual (342/342).
-- Los spots de bitácoras usan `Math.random` del ENGINE (una vez por partida,
-  no en el render hot path): permitido igual que el gato.
-- Chrome DevTools MCP se reinició dos veces en la sesión (page ids cambian).
+- Ninguno bloqueante. La validación de Phase 11 queda pendiente (decisión de
+  Ariel); el resto del flujo (changelog, merge, deploy) después de eso.
+- Los auto-commits pueden tomar estados intermedios: antes del commit de
+  cierre, verificar `git status` y que la suite esté en verde (ahora lo está).
 
 ## Resume checklist
 
@@ -123,9 +143,10 @@ offline. Antes: Phase 10 mergeada en 0.8.0 + fix de topes de scores
 
 ## References
 
-- `specs/2026-12-29-cambio-climatico/` (requirements, plan, validation, state)
+- `specs/2026-12-29-cambio-climatico/` (requirements con REQ-052, plan, validation con VAL-060, state)
 - `specs/2026-12-29-oceano-3d/` (Phase 10, merged)
-- `src/game/climate.ts`, `src/content/climateLogs.ts`, `src/content/climateCopy.ts`
-- `src/ui/ClimateLogDialog.tsx`, `src/stores/climateStore.ts`, `src/services/readLogs.ts`
+- `src/game/climate.ts`, `src/game/organism.ts` (SHOT_RANGE/SHOT_CONE_FOV_RATIO), `src/game/engine.ts` (keyboardEnabled, gato, bitácoras)
+- `src/ui/menus.tsx` (MenuPopover, StartMenu/PauseMenu/GameOverMenu), `src/ui/ClimateLogDialog.tsx`
+- `src/services/catCounter.ts`, `src/services/readLogs.ts`, `src/stores/climateStore.ts`
 - `scripts/generate-field-log.mjs`, `public/sw.js` (adn-shell-v6)
 - `CHANGELOG.md` (0.8.0), `specs/constitution/roadmap.md` (Phase 11 abierta)

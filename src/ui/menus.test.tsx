@@ -4,15 +4,24 @@ import { GameOverMenu, PauseMenu, StartMenu } from "./menus";
 import { useGameStore } from "../stores/gameStore";
 import { useScoresStore } from "../stores/scoresStore";
 import { saveLocalRun } from "../services/savedRun";
+import { saveCatsRescued } from "../services/catCounter";
 import { gameOverLine } from "../content/lore";
 import { climateGameOverLine } from "../content/climateCopy";
 
 describe("StartMenu", () => {
-  it("shows the leaderboard panel (local source, empty state)", () => {
+  beforeEach(() => {
+    localStorage.clear();
+  });
+
+  it("hides the leaderboard until its button is pressed, then shows the popover", () => {
     render(<StartMenu onOpenSettings={() => {}} />);
+    expect(screen.queryByTestId("leaderboard-source")).not.toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "Leaderboard" }));
     expect(screen.getByRole("heading", { name: "Leaderboard" })).toBeInTheDocument();
     expect(screen.getByTestId("leaderboard-source")).toHaveTextContent("Top local");
     expect(screen.getByText(/Todavía no hay partidas/)).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "Cerrar" }));
+    expect(screen.queryByTestId("leaderboard-source")).not.toBeInTheDocument();
   });
 
   it("offers Continuar when there is a saved run", () => {
@@ -27,10 +36,10 @@ describe("StartMenu", () => {
     expect(s.ammo).toBe(20);
   });
 
-  it("lists saved runs with position, name and score", () => {
+  it("lists saved runs with position, name and score inside the popover", () => {
     useScoresStore.getState().addEntry({ score: 500, wave: 4, name: "Ariel" });
     render(<StartMenu onOpenSettings={() => {}} />);
-    // Scoped query: the climate-logs panel also renders a list.
+    fireEvent.click(screen.getByRole("button", { name: "Leaderboard" }));
     const panel = document.getElementById("leaderboard-panel");
     expect(panel).not.toBeNull();
     expect(panel?.textContent).toContain("1. Ariel");
@@ -44,6 +53,24 @@ describe("StartMenu", () => {
     expect(link).toHaveAttribute("href", "https://gatorojolab.com");
     expect(link).toHaveAttribute("target", "_blank");
     expect(link).toHaveAttribute("rel", "noreferrer");
+  });
+
+  it("shows the rescued-cat counter from localStorage (REQ-052)", () => {
+    const { unmount } = render(<StartMenu onOpenSettings={() => {}} />);
+    expect(screen.getByTestId("cats-counter")).toHaveTextContent("Gatos encontrados: 0");
+    unmount();
+    saveCatsRescued(6);
+    render(<StartMenu onOpenSettings={() => {}} />);
+    expect(screen.getByTestId("cats-counter")).toHaveTextContent("Gatos encontrados: 6");
+  });
+
+  it("opens the field-logs popover on demand and closes with Escape", () => {
+    render(<StartMenu onOpenSettings={() => {}} />);
+    expect(screen.queryByTestId("climate-logs-list")).not.toBeInTheDocument();
+    fireEvent.click(screen.getByTestId("climate-logs-toggle"));
+    expect(screen.getByTestId("climate-logs-list")).toBeInTheDocument();
+    fireEvent(window, new window.KeyboardEvent("keydown", { key: "Escape" }));
+    expect(screen.queryByTestId("climate-logs-list")).not.toBeInTheDocument();
   });
 });
 
@@ -183,12 +210,10 @@ describe("GameOverMenu", () => {
 
     useScoresStore.setState({ remoteStatus: "sent" });
     rerender(<GameOverMenu onOpenSettings={() => {}} />);
-    const sentButton = screen.getByRole("button", { name: "Enviar score" });
-    expect(sentButton).toBeDisabled();
-    expect(screen.getByLabelText("Tu nombre para el leaderboard")).toBeDisabled();
-    fireEvent.click(sentButton);
-    expect(useScoresStore.getState().remoteStatus).toBe("sent"); // no duplicate
-    expect(useScoresStore.getState().entries[0]?.name).toBeUndefined();
+    // Sent: the whole submission form disappears (nothing to re-send).
+    expect(screen.queryByRole("button", { name: "Enviar score" })).not.toBeInTheDocument();
+    expect(screen.queryByLabelText("Tu nombre para el leaderboard")).not.toBeInTheDocument();
+    expect(screen.getByTestId("remote-status")).toHaveTextContent("leaderboard global");
 
     useScoresStore.setState({ remoteStatus: "failed", remoteError: null });
     rerender(<GameOverMenu onOpenSettings={() => {}} />);
