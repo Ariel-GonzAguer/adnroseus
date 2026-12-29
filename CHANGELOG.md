@@ -16,10 +16,12 @@
 ### Fixed
 
 - Life bars render only for organisms (the cat pickup no longer shows a spurious full-health bar); radar range now imports `CHASE_RANGE` instead of duplicating the constant; `applyHeal` duplication removed (clamping lives only in the store).
+- Overlays (radar, damage flash, muzzle flash/hit marker) painted after `drawWorld` were wiped by the next frame's `refresh()` and never reached the GPU; rendering now composes everything and calls `commit()` once per frame. Verified in-game: the radar is now visible (previously absent).
+- Damage tint contrast: the mid-damage color darkened (`0xe63950` → `0xd92638`), the gradient leaves rose faster on the first hits (quadratic ease) and the tint alpha rose 0.45 → 0.75, so a single hit is clearly visible. Covered by a new pixel test asserting the green channel drops on a damaged organism.
 
 ### Tests
 
-- 194 tests in 25 files: 17 new pure-logic tests (`combatFeedback.test.ts`, `pickup.test.ts`) plus credit/version menu cases; typecheck/lint/format/build all clean.
+- 197 tests in 25 files: 17 new pure-logic tests (`combatFeedback.test.ts`, `pickup.test.ts`), credit/version menu cases and 4 new render pixel tests (damage tint shift, radar blips, damage flash overlay, procedural fallback); typecheck/lint/format/build all clean.
 
 ### Notes
 

@@ -65,6 +65,9 @@ function makeScene(images: Record<string, { width: number; height: number }>) {
   return {
     view,
     ctx,
+    /** napi offscreen factory for the tint path (jsdom one is not napi-compatible). */
+    offscreen: (cw: number, ch: number) =>
+      createCanvas(cw, ch).getContext("2d") as unknown as CanvasRenderingContext2D,
     scene: {
       cameras: { main: { width: 320, height: 240 } },
       textures: {
@@ -124,5 +127,70 @@ describe("RenderScene billboard path", () => {
       if (r > 150 && g < 150 && b > 60 && b < 190 && r > g + 50) rose++;
     }
     expect(rose).toBeGreaterThan(50);
+  });
+
+  it("shifts the organism billboard toward red as it takes damage", () => {
+    const images = { "sanguis-drifter": drifterImage };
+    const healthy = makeScene(images);
+    const damaged = makeScene(images);
+    new RenderScene(healthy.scene as never, healthy.offscreen).drawWorld(
+      { pos: { x: 2.5, y: 2.5 }, dir: 0 },
+      [{ angleOffset: 0, dist: 2, color: 0xff7590, alpha: 1, size: 0.9, tex: "sanguis-drifter" }],
+    );
+    new RenderScene(damaged.scene as never, damaged.offscreen).drawWorld(
+      { pos: { x: 2.5, y: 2.5 }, dir: 0 },
+      [
+        {
+          angleOffset: 0,
+          dist: 2,
+          color: 0xff7590,
+          alpha: 1,
+          size: 0.9,
+          tex: "sanguis-drifter",
+          lifeFrac: 0.2,
+        },
+      ],
+    );
+    const avgG = (d: Uint8ClampedArray | Uint8Array) => {
+      let sum = 0;
+      let n = 0;
+      for (let i = 0; i < d.length; i += 4) {
+        if (d[i + 3] > 0 && d[i] > 100) {
+          sum += d[i + 1];
+          n++;
+        }
+      }
+      return sum / n;
+    };
+    const healthyG = avgG(healthy.ctx.getImageData(0, 0, 320, 240).data);
+    const damagedG = avgG(damaged.ctx.getImageData(0, 0, 320, 240).data);
+    // The damaged organism loses a big chunk of green (rose -> deep red).
+    expect(healthyG - damagedG).toBeGreaterThan(15);
+  });
+
+  it("draws the radar ring and organism blips", () => {
+    const { scene, view, ctx } = makeScene({});
+    const renderer = new RenderScene(scene as never);
+    renderer.drawRadar({ pos: { x: 0, y: 0 }, dir: 0 }, [{ pos: { x: 2, y: 0 }, state: "hunt" }]);
+    const data = ctx.getImageData(0, 0, view.width, view.height).data;
+    let sanguisBlips = 0;
+    for (let i = 0; i < data.length; i += 4) {
+      // Sanguis blip: bright rose pixels (0xff4d6d-ish) in the radar area.
+      if (data[i] > 200 && data[i + 1] < 120 && data[i + 2] > 60 && data[i + 2] < 160) {
+        sanguisBlips++;
+      }
+    }
+    expect(sanguisBlips).toBeGreaterThan(5);
+  });
+
+  it("paints the damage flash as a translucent red overlay", () => {
+    const { scene, view, ctx } = makeScene({});
+    const renderer = new RenderScene(scene as never);
+    renderer.drawDamageFlash(0.4);
+    const data = ctx.getImageData(0, 0, view.width, view.height).data;
+    // Center pixel must be a translucent red over the black canvas.
+    const idx = (120 * view.width + 160) * 4;
+    expect(data[idx]).toBeGreaterThan(100);
+    expect(data[idx + 1]).toBeLessThan(80);
   });
 });

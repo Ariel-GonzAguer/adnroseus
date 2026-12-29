@@ -383,6 +383,7 @@ export class GameScene extends Phaser.Scene {
     );
     this.worldRenderer.drawDamageFlash(flash.alpha);
     this.worldRenderer.drawFeedback(this.muzzleFlashTime > 0, this.hitMarkerTime > 0);
+    this.worldRenderer.commit();
     this.muzzleFlashTime = Math.max(0, this.muzzleFlashTime - 16);
     this.hitMarkerTime = Math.max(0, this.hitMarkerTime - 16);
   }

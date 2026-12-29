@@ -6,7 +6,7 @@
 /** Healthy organism color (rose, sanguis accent from PRODUCT.md). */
 export const HEALTHY_COLOR = 0xff7590;
 /** Mid-damage crimson (two-segment gradient midpoint). */
-export const MID_COLOR = 0xe63950;
+export const MID_COLOR = 0xd92638;
 /** Near-death deep blood red. */
 export const CRITICAL_COLOR = 0x8f1d33;
 
@@ -27,7 +27,12 @@ export const CRITICAL_COLOR = 0x8f1d33;
  */
 export function damageColor(lifeFrac: number): number {
   const f = clamp01(lifeFrac);
-  if (f >= 0.5) return lerp(MID_COLOR, HEALTHY_COLOR, (f - 0.5) * 2);
+  if (f >= 0.5) {
+    // Quadratic ease: the color leaves rose quickly on the first hits and
+    // only fully returns to it at perfect health.
+    const k = (f - 0.5) * 2;
+    return lerp(MID_COLOR, HEALTHY_COLOR, k * k);
+  }
   return lerp(CRITICAL_COLOR, MID_COLOR, f * 2);
 }
 

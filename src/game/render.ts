@@ -164,7 +164,7 @@ export class RenderScene {
     ctx.drawImage(base, 0, 0);
     ctx.globalCompositeOperation = "source-atop";
     ctx.fillStyle = `#${damageColor(lifeFrac).toString(16).padStart(6, "0")}`;
-    ctx.globalAlpha = 0.45;
+    ctx.globalAlpha = 0.75;
     ctx.fillRect(0, 0, base.width, base.height);
     ctx.globalAlpha = 1;
     this.tintCache.set(
@@ -278,6 +278,16 @@ export class RenderScene {
         }
       }
     }
+    // Overlays (radar, flash, feedback) paint after this; the engine calls
+    // commit() once everything is on the canvas so Phaser uploads one frame.
+  }
+
+  /**
+   * Uploads the composed canvas to the GPU (single refresh per frame). All
+   * paint methods (drawWorld, drawRadar, drawDamageFlash, drawFeedback)
+   * must run BEFORE this call.
+   */
+  commit(): void {
     if (this.canvasTex) this.canvasTex.refresh();
   }
 
