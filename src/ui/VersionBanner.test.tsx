@@ -1,5 +1,6 @@
 import { fireEvent, render, screen } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
+import { version } from "../constants/version";
 import { useGameStore } from "../stores/gameStore";
 import { useVersionStore } from "../stores/versionStore";
 import { VersionBanner } from "./VersionBanner";
@@ -17,18 +18,20 @@ describe("VersionBanner", () => {
   });
 
   it("renders the update banner with reload action outside playing", async () => {
-    // The mount effect runs check(); make it resolve to the greater version
-    // so the banner is driven by the real flow.
+    // The mount effect runs check(); make it resolve to a version strictly
+    // greater than the current one (derived, so the test survives bumps).
+    const [major, minor, patch] = version.split(".").map(Number);
+    const remoteVersion = `${major}.${minor}.${patch + 1}`;
     vi.spyOn(globalThis, "fetch").mockResolvedValue({
       ok: true,
-      json: async () => ({ version: "0.5.0" }),
+      json: async () => ({ version: remoteVersion }),
     } as Response);
     const reload = vi.fn();
     vi.stubGlobal("location", { ...window.location, reload });
 
     render(<VersionBanner />);
     const banner = await screen.findByRole("status");
-    expect(banner.textContent).toContain("0.5.0");
+    expect(banner.textContent).toContain(remoteVersion);
     fireEvent.click(screen.getByRole("button", { name: "Recargar" }));
     expect(reload).toHaveBeenCalledOnce();
     vi.unstubAllGlobals();
