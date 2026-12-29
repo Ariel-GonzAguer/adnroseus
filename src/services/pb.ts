@@ -56,8 +56,25 @@ export type PbErrorKind = "validation" | "auth" | "rate-limit" | "offline" | "un
 
 /** Backend validation limits mirrored locally before calling PocketBase. */
 export const MAX_WAVE = 500;
-export const MAX_SCORE = 1_000_000;
-export const MAX_SCORE_PER_WAVE = 2000;
+export const MAX_SCORE = 2_000_000;
+
+/**
+ * Maximum score a perfect run can reach by clearing every wave up to `wave`
+ * (100 pts per kill, `3 + w` organisms per wave => `50w^2 + 350w`), with a
+ * 20% safety margin and capped at {@link MAX_SCORE}.
+ *
+ * @param wave Wave reached when the run ended.
+ * @returns Highest coherent score for that wave.
+ *
+ * @example
+ * ```ts
+ * maxCoherentScore(1) // 4800
+ * maxCoherentScore(35) // 88200 (a perfect wave-35 run scores 73500)
+ * ```
+ */
+export function maxCoherentScore(wave: number): number {
+  return Math.min(MAX_SCORE, Math.round((50 * wave * wave + 350 * wave) * 1.2));
+}
 
 /** Allowed player username: 2..30 chars of ASCII letters, digits, space, _ or -. */
 export const USERNAME_PATTERN = /^[A-Za-z0-9_\- ]{2,30}$/;
@@ -187,8 +204,8 @@ export function validateUsername(username: string): string | null {
 
 /**
  * Validates a score/wave pair locally before hitting the backend:
- * integers >= 0, wave <= 500, score <= 1,000,000 and
- * score <= (wave + 1) * 2000.
+ * integers >= 0, wave <= 500, score <= 2,000,000 and
+ * score <= maxCoherentScore(wave) (the perfect-run maximum plus 20%).
  *
  * @param input Final score and wave.
  * @returns User-facing error message, or null when valid.
@@ -208,7 +225,7 @@ export function validateScoreInput(input: { score: number; wave: number }): stri
   if (wave < 0) return "La oleada no puede ser negativa.";
   if (wave > MAX_WAVE) return `La oleada no puede superar ${MAX_WAVE}.`;
   if (score > MAX_SCORE) return `El puntaje no puede superar ${MAX_SCORE}.`;
-  if (score > (wave + 1) * MAX_SCORE_PER_WAVE) {
+  if (score > maxCoherentScore(wave)) {
     return "El puntaje no es coherente con la oleada alcanzada.";
   }
   return null;

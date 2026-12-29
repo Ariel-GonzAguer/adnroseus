@@ -12,7 +12,7 @@
 - Walls with algae and animals in 3D (REQ-042): a precomposed growth layer (kelp/anemone sprites) over the reef tile varies per wall cell via a stable hash (`growthVariant`, 4 variants, composed once and cached), plus wall-attached kelp/anemone billboards with z-buffer occlusion and pure sway (`swayPhase`). High-contrast mode skips growth and decorative props.
 - Five new ocean sprites (REQ-043): `floor-sand` (256²), `ceiling-water` (256²), `marine-snow` (64²), `kelp` (128×256) and `anemone` (128²), generated procedurally and deterministically with `scripts/generate-ocean-sprites.mjs` (nano-banana failed: invalid API key, deviation logged in the spec), with real transparency where needed, seamless tile edges and a 129 KB budget; precached in `SPRITE_MANIFEST` and service worker cache `adn-shell-v5`. Missing textures fall back to the current flat bands with no errors.
 - Reusable lore (REQ-044, `src/content/lore.ts`): who sanguis roseus is (hydrothermal-vent colony that devours marine life and mutates to survive out of water), why it is exterminated (defense, not sport) and a wave-based game-over closing line. `premiseShort` (214 chars) shows on the start screen with AA contrast; `premiseLong` (3 acts: vent → marine invasion → land threat, 874 chars) is ready for the Phase 6 intro video.
-- Anti-abuse front for the PocketBase backend (parallel task): scores submit only `score`/`wave` with the authenticated username (no display-name editing), local validation (integers ≥ 0, wave ≤ 500, score ≤ 1 000 000, score ≤ (wave+1)×2000), 30 s/1 h cooldowns with a clear 429 message and no retry loops, generic invalid-credentials message on auth failures, friendly validation errors, `username` trimmed and validated (`^[A-Za-z0-9_\- ]{2,30}$`), no email fields, and leaderboard ordering by score then `created`.
+- Anti-abuse front for the PocketBase backend (parallel task): scores submit only `score`/`wave` with the authenticated username (no display-name editing), local validation (integers ≥ 0, wave ≤ 500, score ≤ 2 000 000, and `maxCoherentScore(wave)`: the perfect-run maximum `50w² + 350w` plus a 20% margin, so legitimate wave-35+ runs are accepted while inflated scores are still rejected), 30 s/1 h cooldowns with a clear 429 message and no retry loops, generic invalid-credentials message on auth failures, friendly validation errors, `username` trimmed and validated (`^[A-Za-z0-9_\- ]{2,30}$`), no email fields, and leaderboard ordering by score then `created`. The PocketBase hook on the VPS was raised to the same formula.
 
 ### Changed
 
@@ -27,7 +27,7 @@
 
 - Phase 10 of the roadmap complete (`specs/2026-12-29-oceano-3d/`, 8/8 VAL PASS with evidence, 34/34 tasks). Validation ran in the orchestrator session at Ariel's explicit request after three sdd-dl-validator attempts failed (two free-limit, one cancelled with shell issues); deviation logged in `validation.md`.
 - Non-blocking debt: re-measure fps on an advanced wave and capture the game-over lore screen in a real session.
-- The game can theoretically exceed the backend score coherence cap (wave 35+ tops 2000 pts/wave; 1 000 000 at wave 138): local validation rejects such submissions with a visible error. Decide before deploying whether to raise the hook limits or rebalance scoring.
+- Score coherence limits raised (Ariel's call): the old linear cap (wave+1)×2000 rejected perfect wave-35+ runs (73 500 pts); the hook and the local validation now use the game's actual progression `50w² + 350w` with a 20% margin and a 2 000 000 absolute cap.
 
 ## [0.7.0] - 2026-12-28
 

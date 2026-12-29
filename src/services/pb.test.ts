@@ -6,6 +6,7 @@ import {
   SCORE_RATE_LIMIT_MESSAGE,
   fetchTopScores,
   loadRun,
+  maxCoherentScore,
   loadCredentials,
   randomPassword,
   saveCredentials,
@@ -87,8 +88,10 @@ describe("validateScoreInput", () => {
   it("accepts valid score/wave pairs including the boundaries", () => {
     expect(validateScoreInput({ score: 470, wave: 3 })).toBeNull();
     expect(validateScoreInput({ score: 0, wave: 0 })).toBeNull();
-    expect(validateScoreInput({ score: 2000, wave: 0 })).toBeNull();
-    expect(validateScoreInput({ score: 1_000_000, wave: 500 })).toBeNull();
+    // A perfect run clearing every wave up to 35 scores 73,500.
+    expect(validateScoreInput({ score: 73_500, wave: 35 })).toBeNull();
+    expect(validateScoreInput({ score: maxCoherentScore(35), wave: 35 })).toBeNull();
+    expect(validateScoreInput({ score: maxCoherentScore(500), wave: 500 })).toBeNull();
   });
 
   it.each([
@@ -97,9 +100,10 @@ describe("validateScoreInput", () => {
     [{ score: -1, wave: 1 }, "no puede ser negativo"],
     [{ score: 10, wave: -1 }, "no puede ser negativa"],
     [{ score: 10, wave: 501 }, "no puede superar 500"],
-    [{ score: 1_000_001, wave: 500 }, "no puede superar 1000000"],
-    [{ score: 2001, wave: 0 }, "no es coherente"],
-    [{ score: 4001, wave: 1 }, "no es coherente"],
+    [{ score: 2_000_001, wave: 500 }, "no puede superar 2000000"],
+    [{ score: 1, wave: 0 }, "no es coherente"],
+    [{ score: maxCoherentScore(1) + 1, wave: 1 }, "no es coherente"],
+    [{ score: maxCoherentScore(35) + 1, wave: 35 }, "no es coherente"],
   ])("rejects invalid input %j", (input, message) => {
     expect(validateScoreInput(input)).toContain(message);
   });

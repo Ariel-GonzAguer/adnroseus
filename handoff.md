@@ -2,11 +2,11 @@
 
 ## Metadata
 
-- Updated (UTC): 2026-12-29T21:20:00Z
+- Updated (UTC): 2026-12-29T21:35:00Z
 - Author: sdd-dl orquestador (OpenCode, GLM 5.3 Flash)
 - Project directory: C:\Users\arieg\OneDrive\Escritorio\Ariel\projects\2026-proyectos\experimental-y-otros\adn
-- Git branch / HEAD: main (9724556 refactor scores/UI anti-abuso; 79c763c feat phase 10 core)
-- Status: IN_PROGRESS
+- Git branch / HEAD: main fe58ee9 (chore(release): 0.8.0; antes d75eff1 feat phase 10, 9724556 anti-abuso)
+- Status: COMPLETE
 
 ## Original objective
 
@@ -19,9 +19,11 @@ front a las mitigaciones anti-abuso del backend PocketBase
 
 ## Current state
 
-- `specs/2026-12-29-oceano-3d/state.md`: `validated`. 34/34 TASKs,
+- `specs/2026-12-29-oceano-3d/state.md`: `merged`. 34/34 TASKs,
   8/8 VAL PASS con evidencia (validation.md), 0 bloqueantes,
-  trazabilidad limpia (trace.js sin issues).
+  trazabilidad limpia (trace.js sin issues). Fase commiteada:
+  d75eff1 (feat phase 10) + fe58ee9 (release 0.8.0), ambos aprobados
+  por Ariel.
 - Validación corrida por el orquestador a pedido explícito de Ariel
   ("haga ud el trabajo, sin subagentes") tras tres intentos fallidos con
   sdd-dl-validator (dos por límite free, uno cancelado por fallos de
@@ -112,14 +114,14 @@ front a las mitigaciones anti-abuso del backend PocketBase
 
 ## Next steps
 
-1. Pedir a Ariel aprobación del commit de cierre de Phase 10 (incluye
-   `src/game/render.ts` optimizado, specs, CHANGELOG, roadmap, handoff) y el
-   bump `pnpm version:minor` (0.8.0). Después `state: merged` en state.md.
+1. Deploy: `pnpm deploy:netlify` (lo corre Ariel) y verificar producción
+   (versión 0.8.0, sw `adn-shell-v5`, sprites nuevos en /sprites/).
 2. Deuda no bloqueante: re-medir fps en una oleada avanzada y capturar el
    game over con lore en partida real; decidir con Ariel los topes del hook
    de scores (wave 35+ puede superar 2000 pts/wave; 1 000 000 en wave 138).
-3. Phase 11 (`specs/2026-12-29-cambio-climatico/`, `specifying`): pedir
-   aprobación de spec cuando Ariel quiera arrancar.
+3. Phase 11 (`specs/2026-12-29-cambio-climatico/`, `specifying`): completar
+   clarification gate y pedir aprobación de spec cuando Ariel quiera
+   arrancar.
 
 ## Risks and blockers
 
