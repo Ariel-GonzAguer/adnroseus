@@ -1,6 +1,33 @@
 # Changelog
 
-<!-- sdd-changelog:last-commit=6f3b214a469ee52ce6ffe9e79c6295c1ec743e32 -->
+<!-- sdd-changelog:last-commit=9724556d2ae309c77916471b9e73dca074113f95 -->
+
+## [0.8.0] - 2026-12-29
+
+### Added
+
+- Textured floor and ceiling with real perspective (REQ-039, `src/game/render.ts` + `src/game/atmosphere.ts`): every scanline projects to a constant world distance and samples repeating tiles (`floor-sand` abyssal sand, `ceiling-water` seen from below) along per-column ray directions, with a depth gradient toward the horizon, per-surface fog and animated 2D caustics. The surface is composed into an offscreen buffer (320 columns, 60 rows cap) with packed Uint32 writes and blitted with a single `drawImage` per surface; the exact water color (`#0a1a2a`) dissolves the horizon.
+- Underwater distance fog (REQ-040): channel-dependent absorption (`fogStrength`/`fogMix`) fades walls, floor, ceiling and sprites toward the water color, losing red faster than blue, with a hard dissolve at `FOG_CUTOFF` (9 cells) and a 16-step pre-mixed variant cache for walls. The flat high-contrast path stays unfogged.
+- Living-water atmosphere (REQ-041): animated caustics (`causticPhase`, 6 s period), marine snow with parallax tied to the player's `dir` and deterministic bubbles rising from the floor (≤ 60 `fillRect` total, no `Math.random` in render). `reduceMotion` freezes every time-driven effect (identical frames) while keeping gradient, fog and textured surfaces.
+- Walls with algae and animals in 3D (REQ-042): a precomposed growth layer (kelp/anemone sprites) over the reef tile varies per wall cell via a stable hash (`growthVariant`, 4 variants, composed once and cached), plus wall-attached kelp/anemone billboards with z-buffer occlusion and pure sway (`swayPhase`). High-contrast mode skips growth and decorative props.
+- Five new ocean sprites (REQ-043): `floor-sand` (256²), `ceiling-water` (256²), `marine-snow` (64²), `kelp` (128×256) and `anemone` (128²), generated procedurally and deterministically with `scripts/generate-ocean-sprites.mjs` (nano-banana failed: invalid API key, deviation logged in the spec), with real transparency where needed, seamless tile edges and a 129 KB budget; precached in `SPRITE_MANIFEST` and service worker cache `adn-shell-v5`. Missing textures fall back to the current flat bands with no errors.
+- Reusable lore (REQ-044, `src/content/lore.ts`): who sanguis roseus is (hydrothermal-vent colony that devours marine life and mutates to survive out of water), why it is exterminated (defense, not sport) and a wave-based game-over closing line. `premiseShort` (214 chars) shows on the start screen with AA contrast; `premiseLong` (3 acts: vent → marine invasion → land threat, 874 chars) is ready for the Phase 6 intro video.
+- Anti-abuse front for the PocketBase backend (parallel task): scores submit only `score`/`wave` with the authenticated username (no display-name editing), local validation (integers ≥ 0, wave ≤ 500, score ≤ 1 000 000, score ≤ (wave+1)×2000), 30 s/1 h cooldowns with a clear 429 message and no retry loops, generic invalid-credentials message on auth failures, friendly validation errors, `username` trimmed and validated (`^[A-Za-z0-9_\- ]{2,30}$`), no email fields, and leaderboard ordering by score then `created`.
+
+### Changed
+
+- `drawWorld` now receives `time` and `reduceMotion` from the engine (`src/game/engine.ts`), so atmosphere, caustics and sway run on the scene clock and freeze under reduced motion.
+- `paintSurface` optimized after measuring ~89 fps in a real session: per-column directions scaled once per frame, caustics evaluated per 8-px block with exact trig decomposition, 60-row surface cap and packed Uint32 writes; in-game average back to ~115 fps (120 Hz display).
+
+### Tests
+
+- 294 tests in 28 files (+46): pure-helper suites (`atmosphere.test.ts` 18: texel wrap with negatives, fog at 3 distances, caustic determinism/period, sway, growth over 100 cells, snow/bubble particle fields), ocean pixel suites (`render-ocean.test.ts` 21: floor/ceiling variation, exact horizon color, z-buffer occlusion, fallback bands, red-vs-blue fog, high-contrast flat path, atmosphere motion/reduce-motion freeze, no `Math.random`, per-cell growth variation, prop occlusion, sprite sizes/alpha/tileability/budget/manifest+SW, forbidden-API spy), lore suites (7) and menu lore cases; `render.test.ts` y-side premise corrected. typecheck/lint/format/build all clean.
+
+### Notes
+
+- Phase 10 of the roadmap complete (`specs/2026-12-29-oceano-3d/`, 8/8 VAL PASS with evidence, 34/34 tasks). Validation ran in the orchestrator session at Ariel's explicit request after three sdd-dl-validator attempts failed (two free-limit, one cancelled with shell issues); deviation logged in `validation.md`.
+- Non-blocking debt: re-measure fps on an advanced wave and capture the game-over lore screen in a real session.
+- The game can theoretically exceed the backend score coherence cap (wave 35+ tops 2000 pts/wave; 1 000 000 at wave 138): local validation rejects such submissions with a visible error. Decide before deploying whether to raise the hook limits or rebalance scoring.
 
 ## [0.7.0] - 2026-12-28
 

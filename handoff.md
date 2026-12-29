@@ -2,103 +2,132 @@
 
 ## Metadata
 
-- Updated (UTC): 2026-12-28
+- Updated (UTC): 2026-12-29T21:20:00Z
 - Author: sdd-dl orquestador (OpenCode, GLM 5.3 Flash)
 - Project directory: C:\Users\arieg\OneDrive\Escritorio\Ariel\projects\2026-proyectos\experimental-y-otros\adn
-- Git branch / HEAD: main (Phase 9 commiteada: feat + release 0.7.0)
-- Status: COMPLETE
+- Git branch / HEAD: main (9724556 refactor scores/UI anti-abuso; 79c763c feat phase 10 core)
+- Status: IN_PROGRESS
 
 ## Original objective
 
-Phase 9 del roadmap SDD de adnroseus: reemplazar las paredes planas del
-raycaster por texturas de vida marina (arrecife abisal), con pipeline nano
-banana, sin pérdida de rendimiento ni de accesibilidad. Spec:
-`specs/2026-12-28-paredes-vida-marina/`. (Phase 8 anterior, merged en 0.6.0
-
-- fix 2e21a80: feedback de combate, radar, créditos y gato de curación.)
+Phase 10 del roadmap SDD de adnroseus: romper el look Doom del raycaster
+(piso/techo con perspectiva, niebla submarina, cáusticas, nieve marina,
+burbujas, algas y anémonas en paredes) y cerrar el lore de sanguis roseus.
+Spec: `specs/2026-12-29-oceano-3d/`. En paralelo, Ariel pidió adaptar el
+front a las mitigaciones anti-abuso del backend PocketBase
+(api-adn.gatorojolab.com), hecho por un subagente y commiteado por Ariel en 9724556.
 
 ## Current state
 
-- state.md: `merged`. Phase 9 cerrada: VAL-043..046 4/4 PASS (validator
-  independiente + fixes H1-H3 re-verificados), suite 207/207, checks en 0,
-  roadmap marcada [x], changelog 0.7.0.
-- FPS en partida real: 121 con textura vs 121 plano (monitor 120 Hz). Las
-  lecturas de ~50 fps tomadas en el menú de pausa corresponden a las
-  partículas del menú, no al juego: descartar como evidencia.
-- REQ-038 AC ajustado por change log con aprobación de Ariel: hasta 3
-  drawImage por columna, sombreado pre-horneado en cache (0 overlays).
-- Siguiente fase candidata: Phase 6 (intro cinematic, videos SandBase), ya
-  listada en el roadmap con items sin marcar.
+- `specs/2026-12-29-oceano-3d/state.md`: `validated`. 34/34 TASKs,
+  8/8 VAL PASS con evidencia (validation.md), 0 bloqueantes,
+  trazabilidad limpia (trace.js sin issues).
+- Validación corrida por el orquestador a pedido explícito de Ariel
+  ("haga ud el trabajo, sin subagentes") tras tres intentos fallidos con
+  sdd-dl-validator (dos por límite free, uno cancelado por fallos de
+  shell). Desviación registrada en validation.md (Validation log).
+- CHANGELOG.md: entrada [0.8.0] redactada, cursor en 9724556.
+- roadmap.md: Phase 10 marcada [x] completa.
+- Sin commitear: `src/game/render.ts` (optimización paintSurface:
+  SURFACE_ROWS=60 + escritura Uint32 empaquetada + cáusticas por bloque
+  8 px), specs de la fase (validation.md Results, state.md, plan.md
+  34/34, roadmap.md), CHANGELOG.md, handoff.md.
+- Phase 11 (`specs/2026-12-29-cambio-climatico/`) sigue `specifying`.
 
 ## Decisions and constraints
 
 - Commits solo con aprobación explícita de Ariel; nunca push a main sin pedirlo.
-- El gato es un gato naranja doméstico normal (Ariel descartó la versión
-  bioluminiscente).
-- REQ-034 agregado por change control durante la implementación, aprobado por
-  Ariel en el mismo mensaje.
-- Sprites: generados con `opencode/gemini-nano-banana-2.1`
-  (`google/gemini-nano-banana-3` da "API key not valid"). Chroma-key con
-  `scripts/process-red-cat.mjs` (@napi-rs/canvas): magenta → alpha 0 con
-  RGB=0 bajo transparentes.
-- Validator SDD corre sin shell: el orquestador ejecuta los checks y registra
-  la desviación en validation.md.
-- status.js interpreta la palabra "BLOCKING" en Clarifications como bloqueo
-  pendiente: usar "bloqueante" en los specs.
-- La siguiente fase (9) será: cambiar las paredes planas por "vida marina"
-  (pedido de Ariel, aún sin spec).
+- Regla de rendimiento Phase 10: nada de `filter`, `shadowBlur`,
+  `getImageData`, `createLinearGradient` ni `Math.random` en el hot path;
+  320 columnas; <= 3 drawImage por columna; piso/techo <= h/2 draw calls.
+- Desvío TASK-043.1 registrado: nano banana falló (API key inválida); los 5
+  sprites son procedurales y deterministas (`scripts/generate-ocean-sprites.mjs`).
+- status.js interpreta "BLOCKING" como bloqueo pendiente: usar "bloqueante".
+  Además: separa los "Manual checks" con encabezado `###` (sin VAL-ID),
+  porque si van como `##` quedan dentro de la sección del último VAL y
+  descuentan el conteo de PASS.
+- trace.js acepta el nombre de la feature como argumento:
+  `node .../trace.js 2026-12-29-oceano-3d`.
+- PowerShell: `pnpm x 2>&1 | Select-Object` falla con NativeCommandError
+  cosmético; usar `pnpm x *> file.txt` y leer el archivo.
+- Para partida real: Chrome con
+  `--remote-debugging-port=9222 --user-data-dir=C:\Users\arieg\AppData\Local\Temp\opencode\chrome-sdd-profile`
+  y `pnpm exec vite` (dev en 5173 suele estar corriendo ya).
 
 ## Changes made
 
-### Files (Phase 9)
+### Files
 
-- `src/game/raycaster.ts`: `wallX` en `RayHit` (DDA, flip anti-mirror).
-- `src/game/render.ts`: helpers puros `wallTexX`/`wallSegments`/`wallShade`,
-  `PROJECTION` exportado, path texturizado por columna con repeat capped,
-  cache de variantes pre-oscurecidas del tile, NN en paredes, fallback plano
-  (vetas incluidas) para high-contrast o tile ausente.
-- `src/game/engine.ts`: `drawWorld(..., { textured: !highContrast })`,
-  manifest con `wall-reef`.
-- `src/game/render.test.ts` + `src/game/raycaster.test.ts`: tests de píxeles,
-  presupuesto con ctx espía, continuidad de bordes del tile, wallX.
-- `public/sprites/wall-reef.png`: nuevo (256x256, bordes cross-fadeados).
-- `scripts/process-wall-reef.mjs`: nuevo (resize + edge blending).
-- `public/sw.js`: cache `adn-shell-v4` precachea el tile.
-- `specs/2026-12-28-paredes-vida-marina/`: spec completa, state=merged.
-- `specs/constitution/roadmap.md`: Phase 9 marcada [x].
-- `CHANGELOG.md`: entrada [0.7.0].
-- `.impeccable-shots/wall-reef-raw.jpg`, `phase9-walls-*.png`: crudos y
-  capturas de verificación.
+- `src/game/render.ts`: `paintSurface` proyecta piso/techo por scanline en
+  buffer offscreen 320x60 (cap `SURFACE_ROWS`), direcciones por columna
+  pre-escaladas al tamaño del tile, cáusticas por bloques de 8 px con
+  descomposición exacta de `causticPhase`, escritura Uint32 empaquetada
+  con endianness detectada, un `drawImage` por superficie; niebla
+  cuantizada 16 pasos (último bucket = color de agua exacto); paredes con
+  variantes pre-iluminadas (LRU 48) + capa de crecimiento por variante
+  (cache 4) + props billboard kelp/anémona con `zBuffer`/`swayPhase`.
+- `src/game/atmosphere.ts` + `atmosphere.test.ts` (18): helpers puros
+  `floorTexel` (normaliza -0), `fogMix`, `fogStrength`, `causticPhase`,
+  `swayPhase`, `growthVariant`, `snowParticles` (MAX_SNOW 48),
+  `bubbles` (MAX_BUBBLES 12), FOG_WATER rgb(10,26,42), FOG_CUTOFF 9.
+- `src/game/raycaster.ts`: `mapX`/`mapY` en `RayHit`.
+- `src/game/engine.ts`: manifest con 5 sprites nuevos; `drawWorld` con
+  `time: this.now` y `reduceMotion` del store.
+- `src/game/render.test.ts`: premisa del test y-side corregida.
+- `src/game/render-ocean.test.ts` (nuevo, 21 tests): REQ-039..043 + REQ-046
+  (espía ctx: 0 getImageData/filter/shadowBlur/gradient, perColumn <= 3,
+  drawImage <= 320*3+2, fillRect <= 60).
+- `src/content/lore.ts` + `lore.test.ts` (7): premiseShort 214, premiseLong
+  874 en 3 actos, gameOverLines 4, gameOverLine(wave) determinista.
+- `src/ui/menus.tsx` + `menus.test.tsx`: premiseShort con text-zinc-100 en
+  StartMenu, gameOverLine(wave) en GameOverMenu.
+- `scripts/generate-ocean-sprites.mjs` + `public/sprites/{floor-sand,
+  ceiling-water,marine-snow,kelp,anemone}.png` (129 KB nuevos; total
+  public/sprites 437.8 KB).
+- `public/sw.js`: `adn-shell-v5` con los 5 sprites.
+- `specs/2026-12-29-oceano-3d/`: plan 34/34, validation Results 8/8 PASS +
+  Validation log, state `validated`.
+- `specs/constitution/roadmap.md`: Phase 10 [x].
+- `CHANGELOG.md`: entrada [0.8.0] - 2026-12-29, cursor 9724556.
+- Anti-abuso (commiteado por Ariel en 9724556): `src/services/pb.ts`,
+  `src/stores/scoresStore.ts`, `src/ui/Leaderboard.tsx`, `src/ui/menus.tsx`
+  (identidad/score), `pb.test.ts`, `scoresStore.test.ts`, `menus.test.tsx`.
 
 ### Environment or external systems
 
-- Ninguno (sin deploy; el deploy lo corre Ariel con `pnpm deploy:netlify`).
+- Chrome DevTools MCP en 9222 con perfil temporal (ver arriba); vite dev en
+  5173 corriendo (PID de Ariel).
 
 ## Verification
 
-| Check                                                | Result | Evidence                                                         |
-| ---------------------------------------------------- | ------ | ---------------------------------------------------------------- |
-| `pnpm test`                                          | PASS   | 207/207 en 25 archivos                                           |
-| `pnpm typecheck` / `lint` / `format:check` / `build` | PASS   | todos en 0                                                       |
-| Validator independiente                              | PASS   | 4/4 VAL PASS tras fixes H1-H3 (ver validation.md)                |
-| `node .../trace.js`                                  | PASS   | sin issues                                                       |
-| FPS en partida real                                  | PASS   | 121 con textura vs 121 plano (p95 8.5 ms)                        |
-| Capturas DevTools                                    | PASS   | `.impeccable-shots/phase9-walls-2.png`, `phase9-walls-final.png` |
+| Check                                                                                                  | Result | Evidence                                                                                             |
+| ------------------------------------------------------------------------------------------------------ | ------ | ---------------------------------------------------------------------------------------------------- |
+| `pnpm vitest run`                                                                                      | PASS   | exit 0: 28 archivos, 294/294 tests (2026-12-29)                                                      |
+| `pnpm typecheck` / `lint` / `format` / `build`                                                         | PASS   | los 4 exit 0 (build: vite built in 1.93s)                                                            |
+| FPS en partida real (Chrome DevTools MCP, 1600x900, canvas 1536x730, 120 Hz, Wave 1, atmósfera activa) | PASS   | 5 muestras de 2 s: 120/102/120/120/112 fps, mediana 8.3 ms; antes de optimizar: 89-93                |
+| Screenshots                                                                                            | PASS   | menú con premiseShort; partida con techo de agua, piso de arena, niebla, kelp/anémonas, nieve marina |
+| `status.js`                                                                                            | PASS   | state validated, 34/34 tareas, 30/31 checks, 8/8 VAL PASS, 0 bloqueantes                             |
+| `trace.js 2026-12-29-oceano-3d`                                                                        | PASS   | matriz REQ→TASK→VAL completa, sin issues                                                             |
+| Validación de la feature                                                                               | PASS   | 8/8 VAL PASS con evidencia en validation.md; corrida por el orquestador (desviación registrada)      |
 
 ## Next steps
 
-1. Deploy: `pnpm deploy:netlify` (Ariel) y verificar producción (versión
-   0.7.0, tile en /sprites/wall-reef.png, sw.js v4).
-2. Phase 6 (siguiente del roadmap): intro cinematic con videos SandBase,
-   spec SDD propia.
+1. Pedir a Ariel aprobación del commit de cierre de Phase 10 (incluye
+   `src/game/render.ts` optimizado, specs, CHANGELOG, roadmap, handoff) y el
+   bump `pnpm version:minor` (0.8.0). Después `state: merged` en state.md.
+2. Deuda no bloqueante: re-medir fps en una oleada avanzada y capturar el
+   game over con lore en partida real; decidir con Ariel los topes del hook
+   de scores (wave 35+ puede superar 2000 pts/wave; 1 000 000 en wave 138).
+3. Phase 11 (`specs/2026-12-29-cambio-climatico/`, `specifying`): pedir
+   aprobación de spec cuando Ariel quiera arrancar.
 
 ## Risks and blockers
 
-- Ninguno bloqueante. El close-up con nearest-neighbor es muy pixelado por
-  diseño (consistente con el estilo); si Ariel prefiere suavizado en
-  cercanía, es un toggle de una línea (`imageSmoothingEnabled`).
-- CNAME viejo `adn` en Cloudflare (a `adnadn.netlify.app`): no eliminar hasta
-  confirmar el dominio nuevo.
+- Ninguno bloqueante. La validación no fue independiente (subagentes sin
+  cupo); queda registrado y Ariel lo autorizó.
+- fps medidos en Wave 1 sin enemigos en pantalla: re-medir en oleada
+  avanzada antes del deploy.
+- Chrome DevTools MCP se reinició a mitad de sesión (los page ids cambian).
 
 ## Resume checklist
 
@@ -109,8 +138,8 @@ banana, sin pérdida de rendimiento ni de accesibilidad. Spec:
 
 ## References
 
-- `specs/2026-12-29-feedback-combate/` (requirements, plan, validation, state)
-- `specs/constitution/roadmap.md`
-- `specs/2026-12-28-paredes-vida-marina/` (requirements, plan, validation, state)
-- `src/game/raycaster.ts`, `src/game/render.ts`, `src/game/engine.ts`
-- `CHANGELOG.md` (0.7.0), `scripts/process-wall-reef.mjs`
+- `specs/2026-12-29-oceano-3d/` (requirements, plan, validation, state)
+- `specs/2026-12-29-cambio-climatico/` (Phase 11, specifying)
+- `specs/constitution/roadmap.md`, `CHANGELOG.md` (0.8.0)
+- `src/game/render.ts`, `src/game/atmosphere.ts`, `src/content/lore.ts`
+- `scripts/generate-ocean-sprites.mjs`, `public/sw.js`

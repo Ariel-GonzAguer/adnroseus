@@ -37,11 +37,15 @@ import {
 export const RENDER_WIDTH = 320;
 
 /**
- * Maximum vertical resolution of the floor/ceiling buffers. Sampling 240
- * rows (the 320x240 design reference) keeps the pixel-art look and the JS
- * cost per frame bounded when the view canvas is larger.
+ * Maximum vertical resolution of the floor/ceiling buffers. The surface is
+ * upscaled in one blit, so 60 rows keep the pixel-art look and bound the
+ * per-frame JS cost even on large view canvases (meanwhile wall columns stay
+ * at the full 320-column render width).
  */
-const SURFACE_ROWS = 120;
+const SURFACE_ROWS = 60;
+
+/** True on little-endian hosts (x86/ARM): RGBA bytes pack as 0xAABBGGRR. */
+const LITTLE_ENDIAN = new Uint8Array(new Uint32Array([1]).buffer)[0] === 1;
 /** Projection factor: wall height = (screenH / dist) * PROJECTION. */
 export const PROJECTION = 1.2;
 /** Texture key of the raycast view canvas. */
@@ -88,6 +92,8 @@ interface TileData {
 interface SurfaceBuffer {
   ctx: CanvasRenderingContext2D;
   img: ImageData;
+  /** 32-bit view over `img.data` (one packed RGBA write per pixel on LE). */
+  u32: Uint32Array;
 }
 
 /** Kelp + anemone sprites used to compose wall growth and props. */
@@ -481,7 +487,7 @@ export class RenderScene {
     if (!ctx) return null;
     const img = ctx.createImageData(cols, rows);
     img.data.fill(255);
-    const entry: SurfaceBuffer = { ctx, img };
+    const entry: SurfaceBuffer = { ctx, img, u32: new Uint32Array(img.data.buffer) };
     this.surfaces.set(key, entry);
     return entry;
   }
@@ -521,20 +527,23 @@ export class RenderScene {
     const surface = this.surfaceFor(cols, rows);
     if (!surface) return false;
     const buf = surface.img.data;
+    const u32 = surface.u32;
     const camZ = (h * PROJECTION) / 2;
-    // Per-column ray directions: same angular model as the wall raycaster.
-    const dirX = new Float32Array(cols);
-    const dirY = new Float32Array(cols);
-    for (let c = 0; c < cols; c++) {
-      const a = player.dir - FOV / 2 + (cols === 1 ? 0 : (c / (cols - 1)) * FOV);
-      dirX[c] = Math.cos(a);
-      dirY[c] = Math.sin(a);
-    }
     const size = tile.size;
     const mask = tile.mask;
     const tr = tile.r;
     const tg = tile.g;
     const tb = tile.b;
+    // Per-column ray directions, pre-scaled by the tile size: same angular
+    // model as the wall raycaster, computed once per frame instead of per
+    // pixel.
+    const colX = new Float32Array(cols);
+    const colY = new Float32Array(cols);
+    for (let c = 0; c < cols; c++) {
+      const a = player.dir - FOV / 2 + (cols === 1 ? 0 : (c / (cols - 1)) * FOV);
+      colX[c] = Math.cos(a) * size;
+      colY[c] = Math.sin(a) * size;
+    }
     const baseShade = kind === "floor" ? 0.95 : 0.78;
     const causticAmp = kind === "floor" ? 0.07 : 0.14;
     const wr = FOG_WATER.r;
@@ -546,7 +555,6 @@ export class RenderScene {
     // `sinA * cos(kx) + cosA * sin(kx)`, so four trig calls per scanline
     // reproduce the exact `causticPhase(t, bx, y)` value for every block.
     const BLOCK = 8;
-    const BLOCK_SHIFT = 3;
     const blocks = Math.ceil(cols / BLOCK);
     const cosX1 = new Float32Array(blocks);
     const sinX1 = new Float32Array(blocks);
@@ -562,23 +570,33 @@ export class RenderScene {
     const phase =
       (((t % CAUSTIC_PERIOD_MS) + CAUSTIC_PERIOD_MS) % CAUSTIC_PERIOD_MS) / CAUSTIC_PERIOD_MS;
     const baseAngle = Math.PI * 2 * phase;
-    const mRs = new Uint16Array(blocks);
-    const mGs = new Uint16Array(blocks);
-    const mBs = new Uint16Array(blocks);
+    // A large multiple of the tile size lets `| 0` act as floor() for
+    // negative world coordinates too (value stays positive, then truncates).
+    const WRAP_OFFSET = 0x800000;
+    const ox = posXSize + WRAP_OFFSET;
+    const oy = posYSize + WRAP_OFFSET;
+    const waterPacked = 0xff000000 | (wb << 16) | (wg << 8) | wr;
     for (let row = 0; row < rows; row++) {
       // Distance of this scanline: p = screen pixels away from the horizon.
       const rel = (row + 0.5) / rows;
       const p = kind === "floor" ? rel * screenRows : (1 - rel) * screenRows;
       const rowDist = camZ / p;
-      const [sr, sg, sb] = fogStrength(rowDist);
-      let o = row * cols * 4;
+      const fog = fogStrength(rowDist);
+      const sr = fog[0];
+      const sg = fog[1];
+      const sb = fog[2];
+      const rowStart = row * cols;
       if (sr >= 1) {
         // Fully fogged row: flat water color, skip tile sampling.
-        for (let c = 0; c < cols; c++) {
-          buf[o] = wr;
-          buf[o + 1] = wg;
-          buf[o + 2] = wb;
-          o += 4;
+        if (LITTLE_ENDIAN) {
+          for (let c = 0; c < cols; c++) u32[rowStart + c] = waterPacked;
+        } else {
+          for (let c = 0; c < cols; c++) {
+            const o = (rowStart + c) * 4;
+            buf[o] = wr;
+            buf[o + 1] = wg;
+            buf[o + 2] = wb;
+          }
         }
         continue;
       }
@@ -597,38 +615,53 @@ export class RenderScene {
       const fR = (1 - sr) * grad;
       const fG = (1 - sg) * grad;
       const fB = (1 - sb) * grad;
+      let c = 0;
       for (let b = 0; b < blocks; b++) {
         const wave =
           (sinA * cosX1[b] + cosA * sinX1[b] + 0.5 * (sinB * cosX2[b] + cosB * sinX2[b])) / 1.5;
         const shade = 1 + causticAmp * wave;
-        mRs[b] = Math.min(1024, Math.round(fR * shade * 256));
-        mGs[b] = Math.min(1024, Math.round(fG * shade * 256));
-        mBs[b] = Math.min(1024, Math.round(fB * shade * 256));
-      }
-      const k = rowDist * size;
-      if (tile.powerOfTwo) {
-        for (let c = 0; c < cols; c++) {
-          const tx = Math.floor(posXSize + k * dirX[c]) & mask;
-          const ty = Math.floor(posYSize + k * dirY[c]) & mask;
-          const ti = ty * size + tx;
-          const b = c >> BLOCK_SHIFT;
-          buf[o] = ((tr[ti] * mRs[b]) >> 8) + addR;
-          buf[o + 1] = ((tg[ti] * mGs[b]) >> 8) + addG;
-          buf[o + 2] = ((tb[ti] * mBs[b]) >> 8) + addB;
-          o += 4;
-        }
-      } else {
-        for (let c = 0; c < cols; c++) {
-          const fx = Math.floor(posXSize + k * dirX[c]);
-          const fy = Math.floor(posYSize + k * dirY[c]);
-          const tx = ((fx % size) + size) % size;
-          const ty = ((fy % size) + size) % size;
-          const ti = ty * size + tx;
-          const b = c >> BLOCK_SHIFT;
-          buf[o] = ((tr[ti] * mRs[b]) >> 8) + addR;
-          buf[o + 1] = ((tg[ti] * mGs[b]) >> 8) + addG;
-          buf[o + 2] = ((tb[ti] * mBs[b]) >> 8) + addB;
-          o += 4;
+        const mR = Math.min(1024, Math.round(fR * shade * 256));
+        const mG = Math.min(1024, Math.round(fG * shade * 256));
+        const mB = Math.min(1024, Math.round(fB * shade * 256));
+        const end = c + BLOCK < cols ? c + BLOCK : cols;
+        if (tile.powerOfTwo) {
+          for (; c < end; c++) {
+            const tx = ((ox + rowDist * colX[c]) | 0) & mask;
+            const ty = ((oy + rowDist * colY[c]) | 0) & mask;
+            const ti = ty * size + tx;
+            let rr = ((tr[ti] * mR) >> 8) + addR;
+            let gg = ((tg[ti] * mG) >> 8) + addG;
+            let bb = ((tb[ti] * mB) >> 8) + addB;
+            if (rr > 255) rr = 255;
+            if (gg > 255) gg = 255;
+            if (bb > 255) bb = 255;
+            if (LITTLE_ENDIAN) {
+              u32[rowStart + c] = 0xff000000 | (bb << 16) | (gg << 8) | rr;
+            } else {
+              const o = (rowStart + c) * 4;
+              buf[o] = rr;
+              buf[o + 1] = gg;
+              buf[o + 2] = bb;
+            }
+          }
+        } else {
+          for (; c < end; c++) {
+            const fx = Math.floor(posXSize + rowDist * colX[c]);
+            const fy = Math.floor(posYSize + rowDist * colY[c]);
+            const tx = ((fx % size) + size) % size;
+            const ty = ((fy % size) + size) % size;
+            const ti = ty * size + tx;
+            let rr = ((tr[ti] * mR) >> 8) + addR;
+            let gg = ((tg[ti] * mG) >> 8) + addG;
+            let bb = ((tb[ti] * mB) >> 8) + addB;
+            if (rr > 255) rr = 255;
+            if (gg > 255) gg = 255;
+            if (bb > 255) bb = 255;
+            const o = (rowStart + c) * 4;
+            buf[o] = rr;
+            buf[o + 1] = gg;
+            buf[o + 2] = bb;
+          }
         }
       }
     }

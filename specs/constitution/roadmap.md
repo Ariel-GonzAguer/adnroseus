@@ -70,11 +70,11 @@
 
 ## Phase 10 — Océano 3D y lore
 
-- [ ] Spec SDD propia (`2026-12-29-oceano-3d`): romper el look Doom con profundidad oceánica real en el raycaster 2.5D.
-- [ ] Piso y techo texturizados con perspectiva (scanlines), niebla submarina con absorción por canal y rango de silueta.
-- [ ] Atmósfera: gradiente de agua por columna, cáusticas suaves, nieve marina y burbujas con paralaje.
-- [ ] Paredes de algas y animales en 3D: capa de crecimiento alpha por celda y billboards de kelp/anémonas adheridas con vaivén.
-- [ ] Lore: _sanguis roseus_ devora la vida marina y al mutar gana capacidad de pasar a tierra; el exterminio es defensa. Texto de premisa reutilizable por el video de la intro (Phase 6).
+- [x] Spec SDD propia (`2026-12-29-oceano-3d`): romper el look Doom con profundidad oceánica real en el raycaster 2.5D.
+- [x] Piso y techo texturizados con perspectiva (scanlines), niebla submarina con absorción por canal y rango de silueta.
+- [x] Atmósfera: gradiente de agua por columna, cáusticas suaves, nieve marina y burbujas con paralaje.
+- [x] Paredes de algas y animales en 3D: capa de crecimiento alpha por celda y billboards de kelp/anémonas adheridas con vaivén.
+- [x] Lore: _sanguis roseus_ devora la vida marina y al mutar gana capacidad de pasar a tierra; el exterminio es defensa. Texto de premisa reutilizable por el video de la intro (Phase 6).
 
 ## Phase 11 — Cambio climático en el juego
 
