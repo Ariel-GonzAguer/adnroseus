@@ -2,6 +2,30 @@
 
 <!-- sdd-changelog:last-commit=6f3b214a469ee52ce6ffe9e79c6295c1ec743e32 -->
 
+## [0.6.0] - 2026-12-29
+
+### Added
+
+- Damage color feedback for organisms (`src/game/combatFeedback.ts`, `src/game/render.ts`): every hit shifts the organism's tint along a rose → crimson → deep-red gradient (`damageColor`); tinted texture variants are pre-generated per quantized stage with `source-atop`, preserving sprite transparency, with the procedural fallback using the same gradient.
+- Player damage flash (`damageFeedback` + `RenderScene.drawDamageFlash`): transparent red overlay fading out over ~500 ms on every hit taken; static lower alpha under reduce-motion (it is game information, not decoration).
+- Proximity radar (`radarPoint` + `RenderScene.drawRadar`): circular bio ring at the top center of the HUD, player at the middle facing up, living organisms as sanguis blips within `CHASE_RANGE`, clamped to the ring edge when out of range.
+- Floating life bars (`lifeBarGeom`): every visible organism shows a bar over its billboard with width proportional to remaining life and damage-gradient fill; hidden when a wall fully occludes the organism.
+- Ginger cat health pickup (REQ-034, at Ariel's request): `public/sprites/red-cat.png` (nano-banana pixel-art tabby, chroma-keyed to transparency, 256x256), spawn every 15 s at a random walkable tile (`src/game/pickup.ts`), heals 30 HP on contact via the store's clamped `heal()`; precached in `SPRITE_MANIFEST` and service worker cache `adn-shell-v3`.
+- Credits and version in the UI (`src/ui/menus.tsx`): "creado por Gato Rojo Lab" with an accessible link to gatorojolab.com on the landing, and `v{version}` visible on the landing and the pause menu.
+
+### Fixed
+
+- Life bars render only for organisms (the cat pickup no longer shows a spurious full-health bar); radar range now imports `CHASE_RANGE` instead of duplicating the constant; `applyHeal` duplication removed (clamping lives only in the store).
+
+### Tests
+
+- 194 tests in 25 files: 17 new pure-logic tests (`combatFeedback.test.ts`, `pickup.test.ts`) plus credit/version menu cases; typecheck/lint/format/build all clean.
+
+### Notes
+
+- Phase 8 of the roadmap complete (`specs/2026-12-29-feedback-combate/`, 7/7 VAL PASS; independent validator + re-verification of 3 non-blocking fixes).
+- Pending: in-game manual check (color per hit, flash, radar, cat heal) during a real play session.
+
 ## [0.5.0] - 2026-12-29
 
 ### Added

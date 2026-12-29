@@ -9,12 +9,13 @@
  * - SKIP_WAITING lets "Recargar" in the version banner activate a new SW.
  */
 
-const CACHE_NAME = "adn-shell-v2";
+const CACHE_NAME = "adn-shell-v3";
 const PRECACHE = [
   "offline.html",
   "fonts/press-start-2p-latin.woff2",
   "sprites/sanguis-drifter.png",
   "sprites/sanguis-spiker.png",
+  "sprites/red-cat.png",
 ];
 
 self.addEventListener("install", (event) => {

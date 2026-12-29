@@ -9,6 +9,14 @@ import { OrganismManager, canAttackPlayer, markAttacked, KILL_SCORE } from "./or
 import { useGameStore, type GamePhase } from "../stores/gameStore";
 import { useSettingsStore } from "../stores/settingsStore";
 import { RenderScene, type SpriteDraw } from "./render";
+import { damageFeedback } from "./combatFeedback";
+import {
+  CAT_HEAL_AMOUNT,
+  CAT_PICKUP_RADIUS,
+  CAT_SPAWN_INTERVAL,
+  randomWalkablePoint,
+  shouldSpawnCat,
+} from "./pickup";
 import { externalInput } from "./touchInput";
 
 /** Player field of view. */
@@ -133,6 +141,7 @@ export interface PlayerState {
 export const SPRITE_MANIFEST: Array<{ key: string; file: string }> = [
   { key: "sanguis-drifter", file: "sanguis-drifter.png" },
   { key: "sanguis-spiker", file: "sanguis-spiker.png" },
+  { key: "red-cat", file: "red-cat.png" },
 ];
 
 /**
@@ -147,6 +156,17 @@ export class GameScene extends Phaser.Scene {
   private keys!: Record<string, Phaser.Input.Keyboard.Key>;
   private muzzleFlashTime = 0;
   private hitMarkerTime = 0;
+  /** Engine time (ms) of the last damage taken, for the red flash. */
+  private playerDamageAt = 0;
+  /** Current engine time (ms), kept in sync with Phaser's clock. */
+  private now = 0;
+  /** Red-cat pickup: inactive = { x: -1, y: -1 }. */
+  private cat: { pos: { x: number; y: number }; active: boolean } = {
+    pos: { x: -1, y: -1 },
+    active: false,
+  };
+  /** Engine time (ms) of the last cat spawn attempt. */
+  private lastCatSpawnAt = 0;
 
   constructor() {
     super("game");
@@ -188,7 +208,8 @@ export class GameScene extends Phaser.Scene {
   }
 
   /** Phaser lifecycle: per-frame update. */
-  update(_time: number, delta: number): void {
+  update(time: number, delta: number): void {
+    this.now = time;
     const store = useGameStore.getState();
     if (store.phase !== "playing") {
       this.draw();
@@ -199,8 +220,38 @@ export class GameScene extends Phaser.Scene {
     this.manager.update(this.player.pos, dt);
     this.updateContactDamage();
     this.handleShooting(delta);
+    this.updateCat();
     this.pushMutations();
     this.draw();
+  }
+
+  /**
+   * Red-cat health pickup: spawns one at a random walkable tile after the
+   * spawn interval (when none is active) and heals the player on contact.
+   */
+  private updateCat(): void {
+    const store = useGameStore.getState();
+    if (!this.cat.active) {
+      if (this.lastCatSpawnAt === 0) this.lastCatSpawnAt = this.now;
+      if (shouldSpawnCat(this.now, this.lastCatSpawnAt, CAT_SPAWN_INTERVAL * 1000)) {
+        const p = randomWalkablePoint(
+          (c, r) => this.map[r]?.[c] === 0,
+          this.map.length,
+          this.map[0]?.length ?? 0,
+        );
+        if (p.x >= 0) {
+          this.cat = { pos: p, active: true };
+        }
+        this.lastCatSpawnAt = this.now;
+      }
+      return;
+    }
+    const d = distance(this.cat.pos, this.player.pos);
+    if (d <= CAT_PICKUP_RADIUS) {
+      store.heal(CAT_HEAL_AMOUNT);
+      this.cat = { pos: { x: -1, y: -1 }, active: false };
+      this.lastCatSpawnAt = this.now;
+    }
   }
 
   /**
@@ -265,7 +316,9 @@ export class GameScene extends Phaser.Scene {
     const store = useGameStore.getState();
     for (const org of this.manager.all) {
       if (canAttackPlayer(org, this.player.pos)) {
+        const before = store.life;
         store.takeDamage(org.stats.damage);
+        if (useGameStore.getState().life < before) this.playerDamageAt = this.now;
         markAttacked(org);
       }
     }
@@ -302,10 +355,33 @@ export class GameScene extends Phaser.Scene {
           color: 0xff7590,
           alpha: Math.min(1, 1.2 - dist / 12),
           size: 0.9,
+          lifeFrac: Math.max(0, o.life / o.stats.life),
           ...(spriteKeys.length > 0 ? { tex: spriteKeys[i % spriteKeys.length] } : {}),
         };
       });
+    if (this.cat.active) {
+      const dist = distance(this.cat.pos, this.player.pos);
+      sprites.push({
+        angleOffset: angleOffset(this.player.dir, this.player.pos, this.cat.pos),
+        dist,
+        // Ginger cat fallback color.
+        color: 0xe8862f,
+        alpha: Math.min(1, 1.2 - dist / 12),
+        size: 0.5,
+        ...(this.textures.exists("red-cat") ? { tex: "red-cat" } : {}),
+      });
+    }
     this.worldRenderer.drawWorld(this.player, sprites);
+    this.worldRenderer.drawRadar(
+      this.player,
+      this.manager.all.map((o) => ({ pos: o.pos, state: o.state })),
+    );
+    const flash = damageFeedback(
+      this.now,
+      this.playerDamageAt,
+      useSettingsStore.getState().reduceMotion,
+    );
+    this.worldRenderer.drawDamageFlash(flash.alpha);
     this.worldRenderer.drawFeedback(this.muzzleFlashTime > 0, this.hitMarkerTime > 0);
     this.muzzleFlashTime = Math.max(0, this.muzzleFlashTime - 16);
     this.hitMarkerTime = Math.max(0, this.hitMarkerTime - 16);

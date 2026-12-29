@@ -52,3 +52,12 @@
 - [x] Rediseño del HUD con los mismos tokens.
 - [x] Paleta del motor: paredes/fondo abisales con vetas bioluminiscentes; enemigos como sprites billboard en el raycaster.
 - [x] Accesibilidad intacta: WCAG 2.2 AA, high-contrast y reduce-motion sobre la nueva paleta; suite en verde.
+
+## Phase 8 — Feedback de combate, radar y créditos
+
+- [x] Feedback de daño en organismos: el color del enemigo cambia con cada disparo recibido (interpolación por vida restante).
+- [x] Barra de vida flotante sobre cada organismo visible (ancho proporcional a la vida restante).
+- [x] Flash de daño del jugador: overlay rojo transparente de ~500 ms al recibir daño.
+- [x] Radar de proximidad centrado en el jugador (organismos cercanos como puntos).
+- [x] Créditos y versión: "creado por Gato Rojo Lab" (link a gatorojolab.com) en la landing; versión visible en landing y menú.
+- [x] Gato naranja de curación (sprite nano banana): aparece periódicamente y cura al contacto.

@@ -8,6 +8,8 @@ import { castRays } from "./raycaster";
 import { buildLabMap, type WorldMap } from "./map";
 import { FOV, type PlayerState } from "./engine";
 import { spriteHeight, spriteScreenX } from "./geometry";
+import { CHASE_RANGE } from "./organism";
+import { damageColor, lifeBarGeom, radarPoint } from "./combatFeedback";
 
 /** Screen resolution of the raycast render (columns of wall slices). */
 export const RENDER_WIDTH = 320;
@@ -15,6 +17,12 @@ export const RENDER_WIDTH = 320;
 const PROJECTION = 1.2;
 /** Texture key of the raycast view canvas. */
 const CANVAS_KEY = "raycast-view";
+/** Radar radius on screen (px). */
+const RADAR_RADIUS = 55;
+/** Radar range in grid units (the organisms' chase range). */
+const RADAR_RANGE = CHASE_RANGE;
+/** Quantized damage-tint stages per texture (0 = untouched, 10 = near death). */
+const TINT_STAGES = 10;
 
 /**
  * Computes the source slice of a billboard texture for one screen column.
@@ -76,12 +84,27 @@ export class RenderScene {
   private canvasTex: Phaser.Textures.CanvasTexture | null = null;
   private ctx: CanvasRenderingContext2D | null = null;
   private g: Phaser.GameObjects.Graphics | null = null;
+  /** Damage-tinted texture variants: cache key `${texKey}#${stage}`. */
+  private tintCache = new Map<string, CanvasImageSource & { width: number; height: number }>();
+  /** Factory for offscreen canvases (injectable for tests). */
+  private createOffscreen: (w: number, h: number) => CanvasRenderingContext2D | null;
 
   /**
    * @param scene Phaser scene that owns the view texture/Graphics object.
+   * @param createOffscreen Offscreen 2D-context factory; defaults to a DOM
+   *   canvas. Tests inject an napi-canvas context.
    */
-  constructor(scene: Phaser.Scene) {
+  constructor(
+    scene: Phaser.Scene,
+    createOffscreen: (w: number, h: number) => CanvasRenderingContext2D | null = (w, h) => {
+      const c = document.createElement("canvas");
+      c.width = w;
+      c.height = h;
+      return c.getContext("2d");
+    },
+  ) {
     this.scene = scene;
+    this.createOffscreen = createOffscreen;
     this.map = buildLabMap();
     this.w = scene.cameras.main.width;
     this.h = scene.cameras.main.height;
@@ -95,6 +118,60 @@ export class RenderScene {
       this.g = scene.add.graphics();
       this.g.setDepth(0);
     }
+  }
+
+  /**
+   * Returns the raw source image of a texture with width/height, or null.
+   *
+   * @param texKey Texture key to look up.
+   * @returns Image source with dimensions, or null when unavailable.
+   */
+  private sourceImage(
+    texKey: string,
+  ): (CanvasImageSource & { width: number; height: number }) | null {
+    if (!this.scene.textures.exists(texKey)) return null;
+    const img = this.scene.textures.get(texKey).getSourceImage();
+    if (typeof (img as { width?: unknown }).width !== "number") return null;
+    return img as CanvasImageSource & { width: number; height: number };
+  }
+
+  /**
+   * Returns the damage-tinted variant of a texture, generating it once per
+   * (texture, stage) pair. The tint uses `source-atop`, so transparent
+   * pixels stay transparent and the organism appears to "bleed" as it
+   * takes hits.
+   *
+   * @param texKey Base texture key.
+   * @param lifeFrac Remaining life 0..1.
+   * @returns The (possibly tinted) image source, or null when unavailable.
+   */
+  private tintedTex(
+    texKey: string,
+    lifeFrac: number,
+  ): (CanvasImageSource & { width: number; height: number }) | null {
+    if (!this.scene.textures.exists(texKey)) return null;
+    const stage = lifeFrac >= 1 ? 0 : Math.max(1, Math.ceil((1 - lifeFrac) * TINT_STAGES));
+    if (stage === 0) {
+      return this.sourceImage(texKey);
+    }
+    const cacheKey = `${texKey}#${stage}`;
+    const cached = this.tintCache.get(cacheKey);
+    if (cached) return cached as CanvasImageSource & { width: number; height: number };
+    const base = this.sourceImage(texKey);
+    if (!base || !base.width || !base.height) return base;
+    const ctx = this.createOffscreen(base.width, base.height);
+    if (!ctx) return base;
+    ctx.drawImage(base, 0, 0);
+    ctx.globalCompositeOperation = "source-atop";
+    ctx.fillStyle = `#${damageColor(lifeFrac).toString(16).padStart(6, "0")}`;
+    ctx.globalAlpha = 0.45;
+    ctx.fillRect(0, 0, base.width, base.height);
+    ctx.globalAlpha = 1;
+    this.tintCache.set(
+      cacheKey,
+      ctx.canvas as CanvasImageSource & { width: number; height: number },
+    );
+    return ctx.canvas as CanvasImageSource & { width: number; height: number };
   }
 
   /**
@@ -147,13 +224,8 @@ export class RenderScene {
       const halfW = Math.max(1, lineH * 0.35);
       const startCol = Math.max(0, colOf(screenX - halfW));
       const endCol = Math.min(cols - 1, colOf(screenX + halfW));
-      const tex =
-        s.tex && this.scene.textures.exists(s.tex)
-          ? (this.scene.textures.get(s.tex).getSourceImage() as CanvasImageSource & {
-              width: number;
-              height: number;
-            })
-          : null;
+      const lifeFrac = s.lifeFrac ?? 1;
+      const tex = s.tex ? this.tintedTex(s.tex, lifeFrac) : null;
       for (let c = startCol; c <= endCol; c++) {
         const wallDist = this.zBuffer[c] ?? Number.POSITIVE_INFINITY;
         if (wallDist < s.dist) continue;
@@ -181,8 +253,8 @@ export class RenderScene {
             this.ctx.globalAlpha = 1;
           }
         } else {
-          // Procedural fallback: tinted column + shading + bioluminescent eyes.
-          this.paint(s.color, s.alpha, c * colWidth, y0, colWidth + 0.5, lineH);
+          // Procedural fallback: damage-tinted column + shading + bio eyes.
+          this.paint(damageColor(lifeFrac), s.alpha, c * colWidth, y0, colWidth + 0.5, lineH);
           this.paint(0x000000, 0.3, c * colWidth, y0 + lineH * 0.7, colWidth + 0.5, lineH * 0.3);
           this.paint(
             0x67e8f9,
@@ -194,8 +266,77 @@ export class RenderScene {
           );
         }
       }
+      // Floating life bar (organisms only, not pickups): hidden while the
+      // organism is fully occluded.
+      if (s.lifeFrac !== undefined) {
+        const centerCol = Math.min(cols - 1, Math.max(0, colOf(screenX)));
+        const centerWall = this.zBuffer[centerCol] ?? Number.POSITIVE_INFINITY;
+        if (centerWall >= s.dist) {
+          const bar = lifeBarGeom(screenX, halfW, y0, lifeFrac);
+          this.paint(0x04080f, 0.7, bar.x, bar.y, bar.w, bar.h);
+          this.paint(damageColor(lifeFrac), 0.9, bar.x, bar.y, bar.fillW, bar.h);
+        }
+      }
     }
     if (this.canvasTex) this.canvasTex.refresh();
+  }
+
+  /**
+   * Draws the proximity radar: the player at the center, "up" = look
+   * direction, living organisms within range as sanguis blips (pinned to
+   * the ring edge when out of range). Canvas path only; the Graphics
+   * fallback skips it.
+   *
+   * @param player Current player position/angle.
+   * @param organisms Living organism positions (dead ones are skipped).
+   */
+  drawRadar(
+    player: PlayerState,
+    organisms: Array<{ pos: { x: number; y: number }; state: string }>,
+  ): void {
+    const ctx = this.ctx;
+    if (!ctx) return;
+    const cx = this.w / 2;
+    const cy = RADAR_RADIUS + 10;
+    // Background disc and bio ring.
+    ctx.globalAlpha = 0.7;
+    ctx.fillStyle = "#04080f";
+    ctx.beginPath();
+    ctx.arc(cx, cy, RADAR_RADIUS, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.globalAlpha = 0.7;
+    ctx.strokeStyle = "#67e8f9";
+    ctx.lineWidth = 1.5;
+    ctx.beginPath();
+    ctx.arc(cx, cy, RADAR_RADIUS, 0, Math.PI * 2);
+    ctx.stroke();
+    // Player marker at the center (bio).
+    ctx.globalAlpha = 1;
+    ctx.fillStyle = "#67e8f9";
+    ctx.beginPath();
+    ctx.arc(cx, cy, 2.5, 0, Math.PI * 2);
+    ctx.fill();
+    // Organism blips (sanguis), clamped to the edge when out of range.
+    ctx.fillStyle = "#ff4d6d";
+    for (const o of organisms) {
+      if (o.state === "dead") continue;
+      const p = radarPoint(player.pos.x, player.pos.y, player.dir, o.pos.x, o.pos.y, RADAR_RANGE);
+      ctx.beginPath();
+      ctx.arc(cx + p.x * RADAR_RADIUS, cy + p.y * RADAR_RADIUS, 3, 0, Math.PI * 2);
+      ctx.fill();
+    }
+    ctx.globalAlpha = 1;
+  }
+
+  /**
+   * Paints the player damage flash: a transparent red overlay that fades
+   * out over ~500 ms (static low alpha under reduce-motion).
+   *
+   * @param alpha Overlay alpha 0..1 (0 = no flash).
+   */
+  drawDamageFlash(alpha: number): void {
+    if (alpha <= 0) return;
+    this.paint(0xff4d6d, alpha, 0, 0, this.w, this.h);
   }
 
   /**
@@ -253,6 +394,8 @@ export interface SpriteDraw {
   alpha: number;
   /** Relative size: lineH = (h / dist) * size. */
   size: number;
+  /** Remaining life 0..1: drives the damage tint and the life bar. */
+  lifeFrac?: number;
   /** Optional texture key; when present (and loaded) renders as billboard. */
   tex?: string;
 }

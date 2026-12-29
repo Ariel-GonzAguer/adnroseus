@@ -7,6 +7,7 @@ import { useState } from "react";
 import { useFocusTrap } from "./FocusTrap";
 import { Leaderboard } from "./Leaderboard";
 import { AmbientBackground } from "./AmbientBackground";
+import { version } from "../constants/version";
 import { useGameStore } from "../stores/gameStore";
 import { latestEntry, useScoresStore } from "../stores/scoresStore";
 import { peekSavedRun } from "../services/savedRun";
@@ -113,6 +114,20 @@ export function StartMenu({ onOpenSettings }: MenuProps) {
         WASD mover · mouse girar · Espacio disparar · Esc pausa
       </p>
       <Leaderboard />
+      <footer className="mt-2 flex flex-col items-center gap-1 text-xs text-bio-300/60">
+        <span data-testid="app-version">v{version}</span>
+        <span>
+          creado por{" "}
+          <a
+            href="https://gatorojolab.com"
+            target="_blank"
+            rel="noreferrer"
+            className="text-sanguis-400 underline decoration-dotted hover:text-sanguis-300 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-sanguis-300"
+          >
+            Gato Rojo Lab
+          </a>
+        </span>
+      </footer>
     </Dialog>
   );
 }
@@ -131,6 +146,9 @@ export function PauseMenu({ onOpenSettings }: MenuProps) {
       <p id="pause-menu-title" className="font-display text-2xl text-bio-300">
         Pausa
       </p>
+      <span className="text-xs text-bio-300/60" data-testid="pause-version">
+        v{version}
+      </span>
       <div className="flex flex-col gap-3">
         <button
           type="button"

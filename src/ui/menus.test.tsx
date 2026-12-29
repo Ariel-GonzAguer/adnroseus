@@ -33,6 +33,22 @@ describe("StartMenu", () => {
     expect(list.textContent).toContain("1. Ariel");
     expect(list.textContent).toContain("500 pts · wave 4");
   });
+
+  it("shows the app version and the Gato Rojo Lab credit with link", () => {
+    render(<StartMenu onOpenSettings={() => {}} />);
+    expect(screen.getByTestId("app-version")).toHaveTextContent(/^v\d+\.\d+\.\d+$/);
+    const link = screen.getByRole("link", { name: "Gato Rojo Lab" });
+    expect(link).toHaveAttribute("href", "https://gatorojolab.com");
+    expect(link).toHaveAttribute("target", "_blank");
+    expect(link).toHaveAttribute("rel", "noreferrer");
+  });
+});
+
+describe("PauseMenu", () => {
+  it("shows the app version", () => {
+    render(<PauseMenu onOpenSettings={() => {}} />);
+    expect(screen.getByTestId("pause-version")).toHaveTextContent(/^v\d+\.\d+\.\d+$/);
+  });
 });
 
 describe("GameOverMenu", () => {
