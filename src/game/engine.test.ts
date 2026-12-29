@@ -11,6 +11,7 @@ import {
   markAttacked,
   KILL_SCORE,
 } from "./organism";
+import { stressMutations } from "./climate";
 import { angleOffset, distance, spriteHeight, spriteScreenX } from "./geometry";
 import type { DnaBase } from "../logic/dna";
 
@@ -292,6 +293,48 @@ describe("settings → engine wiring", () => {
   it("with motion allowed, a shot flashes the muzzle and marks hits only", () => {
     expect(shotFeedback(false, 2)).toEqual({ muzzle: MUZZLE_FLASH_MS, hit: HIT_MARKER_MS });
     expect(shotFeedback(false, 0)).toEqual({ muzzle: MUZZLE_FLASH_MS, hit: 0 });
+  });
+});
+
+describe("spawnWave with climate stress (REQ-048)", () => {
+  it("applies stressMutations(wave) extra mutations and re-derives stats at full life", () => {
+    const manager = new OrganismManager(buildLabMap());
+    manager.seekWave(9); // stressMutations(9) === 4
+    const spawned = manager.spawnWave();
+    expect(manager.wave).toBe(9);
+    for (const org of spawned) {
+      expect(org.mutations).toBe(stressMutations(9));
+      expect(org.stats).toEqual(deriveStatsFor(org.specimen.dna));
+      expect(org.life).toBe(org.stats.life);
+    }
+  });
+
+  it("leaves low waves unchanged (waves 1-2 spawn with 0 mutations)", () => {
+    for (const wave of [1, 2]) {
+      const manager = new OrganismManager(buildLabMap());
+      manager.seekWave(wave);
+      for (const org of manager.spawnWave()) {
+        expect(org.mutations).toBe(0);
+      }
+    }
+  });
+
+  it("damageOrganism still mutates exactly once per surviving shot on any wave", () => {
+    const manager = new OrganismManager(buildLabMap());
+    manager.seekWave(9); // spawns with 4 stress mutations
+    const org = manager.spawnWave()[0];
+    expect(org.mutations).toBe(4);
+
+    const died = damageOrganism(org, 1);
+    expect(died).toBe(false);
+    expect(org.mutations).toBe(5); // +1 exactly, regardless of the wave
+  });
+
+  it("seekWave + spawnWave keeps the stress mutations consistent on restore", () => {
+    const manager = new OrganismManager(buildLabMap());
+    manager.seekWave(5); // stressMutations(5) === 2
+    const spawned = manager.spawnWave();
+    expect(spawned.every((o) => o.mutations === 2)).toBe(true);
   });
 });
 

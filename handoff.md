@@ -24,6 +24,14 @@ front a las mitigaciones anti-abuso del backend PocketBase
   trazabilidad limpia (trace.js sin issues). Fase commiteada:
   d75eff1 (feat phase 10) + fe58ee9 (release 0.8.0), ambos aprobados
   por Ariel.
+- Fix post-fase aprobado por Ariel ("subamos el tope, arreglo ya"):
+  topes de coherencia de scores subidos en el front
+  (`maxCoherentScore(wave)` = partida perfecta `50w² + 350w` + 20%,
+  `MAX_SCORE` 2.000.000) y en el hook de la VPS
+  (`/var/lib/pocketbase/adn/pb_hooks/adn_scores_guard.pb.js`,
+  unidad `pocketbase@adn.service`, backup en /tmp de la VPS).
+  Verificado por el agente VPS: 9000/wave1 rechazado, 73500/wave35
+  aceptado, datos de prueba borrados.
 - Validación corrida por el orquestador a pedido explícito de Ariel
   ("haga ud el trabajo, sin subagentes") tras tres intentos fallidos con
   sdd-dl-validator (dos por límite free, uno cancelado por fallos de
@@ -111,15 +119,20 @@ front a las mitigaciones anti-abuso del backend PocketBase
 | `status.js`                                                                                            | PASS   | state validated, 34/34 tareas, 30/31 checks, 8/8 VAL PASS, 0 bloqueantes                             |
 | `trace.js 2026-12-29-oceano-3d`                                                                        | PASS   | matriz REQ→TASK→VAL completa, sin issues                                                             |
 | Validación de la feature                                                                               | PASS   | 8/8 VAL PASS con evidencia en validation.md; corrida por el orquestador (desviación registrada)      |
+| Tests del fix de topes                                                                                 | PASS   | pb/scoresStore/menus 76/76; typecheck/lint/format 0                                                 |
+| Hook VPS actualizado                                                                                   | PASS   | agente vps-windows: 9000/wave1 → 400, 73500/wave35 → 200; health 200; datos de prueba borrados        |
+| `node scripts/pb-validate.mjs`                                                                         | PARTIAL | 9/11: los 2 fallos son rate limits anti-abuso (players:create y auth 3/10min por IP), no regresiones |
 
 ## Next steps
 
-1. Deploy: `pnpm deploy:netlify` (lo corre Ariel) y verificar producción
+1. Commit del fix de topes (pendiente de aprobación de Ariel) y deploy:
+   `pnpm deploy:netlify` (lo corre Ariel) y verificar producción
    (versión 0.8.0, sw `adn-shell-v5`, sprites nuevos en /sprites/).
-2. Deuda no bloqueante: re-medir fps en una oleada avanzada y capturar el
-   game over con lore en partida real; decidir con Ariel los topes del hook
-   de scores (wave 35+ puede superar 2000 pts/wave; 1 000 000 en wave 138).
-3. Phase 11 (`specs/2026-12-29-cambio-climatico/`, `specifying`): completar
+2. Tras la ventana de rate limit (10 min), re-correr
+   `node scripts/pb-validate.mjs` para el 11/11 de cortesía.
+3. Deuda no bloqueante: re-medir fps en una oleada avanzada y capturar el
+   game over con lore en partida real.
+4. Phase 11 (`specs/2026-12-29-cambio-climatico/`, `specifying`): completar
    clarification gate y pedir aprobación de spec cuando Ariel quiera
    arrancar.
 

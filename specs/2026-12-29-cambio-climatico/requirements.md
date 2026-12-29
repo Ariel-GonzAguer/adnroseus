@@ -94,13 +94,22 @@ typecheck, el lint, el format y el build quedan en 0.
 
 - El medidor y el acoplamiento a mutación viven en un módulo puro (`src/game/climate.ts`) testeable sin Phaser.
 - Las bitácoras son 4 (una por bloque temático); se pueden ampliar sin cambiar el modelo.
-- Las bitácoras no se guardan en PocketBase: progreso local por navegador.
+- Las bitácoras no se guardan en PocketBase: progreso local por navegador (localStorage, clave propia, solo ids de bitácoras leídas).
 - Los valores son ilustrativos para el tono del juego y no pretenden ser modelo científico; las cifras citadas son las reales con su fuente.
 - La intro en video (Phase 6) consume el lore de Phase 10; el gancho climático no se mete en ese video salvo pedido de Ariel.
 
+Decisiones de implementación cerradas en el clarification gate (2026-12-29, 0 bloqueantes):
+
+- `oceanStress`: `level = min(1, (wave - 1) / (MAX_STRESS_WAVE - 1))` con `MAX_STRESS_WAVE = 10`; `ph = 8.1 - 0.4 * level` (baja hasta 7.7) y `tempAnomaly = 2.0 * level` (sube hasta +2.0 °C, conectando con la bitácora de IPCC SR15 sobre 2 °C).
+- `stressMutations`: `min(MAX_STRESS_MUTATIONS, floor((wave - 1) / 2))` con `MAX_STRESS_MUTATIONS = 4`: oleadas 1-2 = 0, 3-4 = 1, 5-6 = 2, 7-8 = 3, 9+ = 4.
+- Bitácoras: al iniciar cada partida (start o restore) se colocan solo las no leídas en celdas caminables (una vez por partida, no respawn por intervalo); al recogerlas el juego se pausa mientras el diálogo está abierto y se reanuda al cerrarlo; el botón del menú lista solo las encontradas (título y estado), sin spoilers de las que faltan.
+- Visual de la bitácora en el mundo: PNG procedural pequeño generado con el pipeline existente (`@napi-rs/canvas`, sin dependencias nuevas) + bump del service worker; si falta el asset, el renderer usa el fallback procedural de sprites ya existente. Sin fetch en runtime.
+- La frase climática del game over es una línea adicional (módulo de copy propio de esta fase), separada de `gameOverLine` de Phase 10.
+- Los checks de REQ-051 corren con `pnpm` (la plantilla dice `npm` por defecto del curso).
+
 ## Open questions
 
-- ¿Las bitácoras deben dar algún beneficio (p. ej. recarga) o quedan puramente narrativas? Supuesto: narrativas.
+- Ninguna bloqueante. (¿Las bitácoras deben dar algún beneficio o quedan puramente narrativas? Cerrado como supuesto: narrativas, sin puntos ni curación, según REQ-049.)
 
 ## Clarifications
 
@@ -108,6 +117,7 @@ typecheck, el lint, el format y el build quedan en 0.
 - Regla ética acordada: clima como contexto, no villano; datos reales solo en bitácoras etiquetadas; evitar tono predicador.
 - El efecto entra donde ya existen los ganchos de mutación (`damageOrganism`) y de oleada (`spawnWave`/`seekWave`), sin tocar el modelo de `deriveStats`.
 - No se requiere servidor para las bitácoras: bundle offline.
+- AC de draw calls de REQ-051 interpretado así: `drawWorld` y el presupuesto base (piso/techo/paredes/espía de `render-ocean.test.ts`) no cambian; las bitácoras se dibujan por el path de sprites ya existente (como el gato), no agregan capas ni overlays, y el test compara el conteo del mismo frame base contra el de antes de la fase.
 
 ## Change log
 

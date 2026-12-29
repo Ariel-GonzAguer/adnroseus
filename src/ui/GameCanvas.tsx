@@ -8,6 +8,7 @@ import Phaser from "phaser";
 import { GameScene } from "../game/engine";
 import { isTouchDevice } from "../game/touchInput";
 import { useGameStore } from "../stores/gameStore";
+import { oceanStress, stressMutations } from "../game/climate";
 
 /**
  * Renders the game canvas + HUD overlay.
@@ -77,6 +78,9 @@ export function Hud() {
 
   const lifePct = Math.round((life / maxLife) * 100);
   const critical = lifePct <= 30;
+  // Derived from the wave: restoring a saved run shows the right meter.
+  const climate = oceanStress(wave);
+  const stressExtra = stressMutations(wave);
 
   return (
     <div
@@ -121,6 +125,19 @@ export function Hud() {
               </>
             ) : null}
           </p>
+          {/* Ocean stress meter (REQ-047): text + values, never color-only. */}
+          <p
+            data-testid="hud-climate"
+            aria-label={`Estrés oceánico: pH ${climate.ph.toFixed(1)}, anomalía térmica ${climate.tempAnomaly.toFixed(1)} grados Celsius`}
+            className="text-xs text-bio-300/70"
+          >
+            pH {climate.ph.toFixed(1)} · +{climate.tempAnomaly.toFixed(1)} °C
+          </p>
+          {stressExtra > 0 && (
+            <p data-testid="hud-stress-hint" className="text-xs text-sanguis-400">
+              Mutación acelerada por oleada
+            </p>
+          )}
         </div>
       </div>
 

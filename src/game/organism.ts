@@ -7,6 +7,7 @@ import { canWalkTo, type WorldMap } from "./map";
 import { deriveStats, type OrganismStats } from "../logic/stats";
 import { createSpecimen, mockUpStrand, type DnaBase, type Specimen } from "../logic/dna";
 import { angleOffset, distance, type Vec2 } from "./geometry";
+import { stressMutations } from "./climate";
 
 /** AI states of an organism. */
 export type OrganismState = "idle" | "chase" | "dead";
@@ -63,6 +64,31 @@ export function createOrganism(id: number, dna?: DnaBase[]): Organism {
     mutations: 0,
     pos: { x: 0, y: 0 },
   };
+}
+
+/**
+ * Applies the climate-driven extra mutations of a wave to a freshly spawned
+ * organism (REQ-048): mutates its DNA `count` times, re-derives the stats and
+ * restores full life. Base combat behavior is untouched: surviving a shot
+ * still mutates exactly once via {@link damageOrganism}.
+ *
+ * @param organism Freshly spawned organism (mutations 0, full life).
+ * @param count Extra mutations for this wave (0 on low waves).
+ *
+ * @example
+ * ```ts
+ * const org = createOrganism(1)
+ * applyStressMutations(org, stressMutations(9)) // org.mutations === 4
+ * ```
+ */
+export function applyStressMutations(organism: Organism, count: number): void {
+  const extra = Number.isFinite(count) ? Math.max(0, Math.floor(count)) : 0;
+  for (let i = 0; i < extra; i++) {
+    organism.specimen.mutate();
+  }
+  organism.mutations += extra;
+  organism.stats = deriveStats(organism.specimen.dna);
+  organism.life = organism.stats.life;
 }
 
 /**
@@ -240,7 +266,8 @@ export class OrganismManager {
 
   /**
    * Spawns the next wave: 3 + wave organisms at the fixed spots (wrapping
-   * around the list when the wave grows).
+   * around the list when the wave grows). Climate pressure adds
+   * `stressMutations(wave)` extra mutations to every organism (REQ-048).
    *
    * @returns The spawned organisms.
    */
@@ -248,10 +275,12 @@ export class OrganismManager {
     this.waveNumber++;
     this.organisms = [];
     const count = 3 + this.waveNumber;
+    const extra = stressMutations(this.waveNumber);
     const spawned: Organism[] = [];
     for (let i = 0; i < count; i++) {
       const [x, y] = SPAWN_SPOTS[i % SPAWN_SPOTS.length];
       const org = createOrganism(this.waveNumber * 100 + i);
+      if (extra > 0) applyStressMutations(org, extra);
       org.pos = { x: x + (i % 2) * 0.2, y: y + (i % 3) * 0.1 };
       this.organisms.push(org);
       spawned.push(org);

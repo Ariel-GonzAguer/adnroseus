@@ -18,6 +18,8 @@ export interface GameState {
   wave: number;
   /** Highest mutation count among living organisms (0 = none mutated). */
   mutations: number;
+  /** True while a field-log dialog is open: the engine freezes updates. */
+  readingLog: boolean;
   /** Start a new run from the menu or game-over screen. */
   start: () => void;
   /** Restore a saved run: menu -> playing with the given vitals (Continuar). */
@@ -44,6 +46,8 @@ export interface GameState {
   setWave: (wave: number) => void;
   /** Set the highest mutation count among living organisms (called by the engine). */
   setMutations: (count: number) => void;
+  /** Open/close the field-log reading mode (freezes gameplay while open). */
+  setReadingLog: (reading: boolean) => void;
 }
 
 /** Initial values of a run. */
@@ -54,6 +58,7 @@ const INITIAL = {
   score: 0,
   wave: 1,
   mutations: 0,
+  readingLog: false,
 } as const;
 
 /** Legal phase transitions: from -> allowed destinations. */
@@ -113,6 +118,7 @@ export const useGameStore = create<GameState>((set, get) => {
         score: Math.max(0, saved.score),
         life: Math.min(INITIAL.maxLife, Math.max(0, saved.life)),
         ammo: Math.max(0, saved.ammo),
+        readingLog: false,
       });
     },
     pause: () => transition("paused"),
@@ -167,6 +173,12 @@ export const useGameStore = create<GameState>((set, get) => {
       const next = Math.max(0, count);
       if (next === mutations) return;
       set({ mutations: next });
+    },
+
+    setReadingLog: (reading) => {
+      const { phase, readingLog } = get();
+      if (phase !== "playing" || reading === readingLog) return;
+      set({ readingLog: reading });
     },
   };
 });

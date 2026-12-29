@@ -63,4 +63,52 @@ describe("Hud", () => {
     render(<Hud />);
     expect(screen.getByTestId("hud").className).toContain("pointer-events-none");
   });
+
+  it("shows the ocean stress meter with pH and temperature anomaly (REQ-047)", () => {
+    render(<Hud />);
+    const meter = screen.getByTestId("hud-climate");
+    expect(meter).toHaveTextContent("pH 8.1");
+    expect(meter).toHaveTextContent("+0.0 °C");
+    expect(meter).toHaveAttribute(
+      "aria-label",
+      "Estrés oceánico: pH 8.1, anomalía térmica 0.0 grados Celsius",
+    );
+  });
+
+  it("derives the meter from the wave: wave 10 saturates pH and anomaly", () => {
+    useGameStore.setState({ wave: 10 });
+    render(<Hud />);
+    const meter = screen.getByTestId("hud-climate");
+    expect(meter).toHaveTextContent("pH 7.7");
+    expect(meter).toHaveTextContent("+2.0 °C");
+  });
+
+  it("hides the accelerated-mutation hint on low waves (waves 1-2)", () => {
+    useGameStore.setState({ wave: 1 });
+    render(<Hud />);
+    expect(screen.queryByTestId("hud-stress-hint")).not.toBeInTheDocument();
+  });
+
+  it("announces the accelerated mutation once climate pressure kicks in (REQ-048)", () => {
+    useGameStore.setState({ wave: 9 });
+    render(<Hud />);
+    const hint = screen.getByTestId("hud-stress-hint");
+    expect(hint).toHaveTextContent("Mutación acelerada por oleada");
+    expect(hint.className).toContain("text-sanguis-400");
+  });
+
+  it("shows the same meter after restoring a saved run at wave N (REQ-047)", () => {
+    useGameStore.setState({ wave: 7 });
+    const { unmount } = render(<Hud />);
+    const playedToSeven = screen.getByTestId("hud-climate").textContent;
+    unmount();
+
+    // Real "Continuar (wave 7)" flow: from the menu, restore() writes the
+    // saved wave straight into the store (gameStore.restore).
+    useGameStore.setState({ phase: "menu", wave: 2 });
+    useGameStore.getState().restore({ wave: 7, score: 500, life: 80, ammo: 20 });
+    render(<Hud />);
+    expect(useGameStore.getState().wave).toBe(7);
+    expect(screen.getByTestId("hud-climate").textContent).toBe(playedToSeven);
+  });
 });

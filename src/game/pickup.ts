@@ -3,6 +3,7 @@
  * actual cat position; these helpers decide when to spawn it. Healing is
  * delegated to the store's `heal()` (clamped at maxLife, tested there).
  */
+import type { WorldMap } from "./map";
 
 /** Seconds between red-cat spawns (while none is active). */
 export const CAT_SPAWN_INTERVAL = 15;
@@ -56,4 +57,43 @@ export function randomWalkablePoint(
     if (isWalkable(col, row)) return { x: col + 0.5, y: row + 0.5 };
   }
   return { x: -1, y: -1 }; // unreachable in valid maps; engine treats as "off"
+}
+
+/**
+ * Picks distinct walkable cell centers for collectible placement (used for
+ * the climate field logs). Samples without replacement, so every returned
+ * spot is on a different cell and always walkable.
+ *
+ * @param count How many spots are needed (e.g. `logs.length`).
+ * @param map World map grid (0 = walkable).
+ * @param random RNG function (injectable for tests).
+ * @returns Up to `count` distinct walkable cell centers.
+ *
+ * @example
+ * ```ts
+ * pickupSpots(4, buildLabMap(), seededRandom) // => 4 distinct cells
+ * pickupSpots(4, emptyMap) // => [] (nothing walkable, engine skips logs)
+ * ```
+ */
+export function pickupSpots(
+  count: number,
+  map: WorldMap,
+  random: () => number = Math.random,
+): Array<{ x: number; y: number }> {
+  const safeCount = Number.isFinite(count) ? Math.max(0, Math.floor(count)) : 0;
+  const walkable: Array<{ x: number; y: number }> = [];
+  for (let row = 0; row < map.length; row++) {
+    const line = map[row] ?? [];
+    for (let col = 0; col < line.length; col++) {
+      if (line[col] === 0) walkable.push({ x: col + 0.5, y: row + 0.5 });
+    }
+  }
+  // Fisher-Yates with the injected RNG: sampling without replacement.
+  for (let i = walkable.length - 1; i > 0; i--) {
+    const j = Math.floor(random() * (i + 1));
+    const tmp = walkable[i];
+    walkable[i] = walkable[j];
+    walkable[j] = tmp;
+  }
+  return walkable.slice(0, Math.min(safeCount, walkable.length));
 }

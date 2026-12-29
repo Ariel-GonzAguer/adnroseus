@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { randomWalkablePoint, shouldSpawnCat } from "./pickup";
+import { buildLabMap } from "./map";
+import { pickupSpots, randomWalkablePoint, shouldSpawnCat } from "./pickup";
 
 describe("shouldSpawnCat", () => {
   it("waits for the full interval and fires right after it", () => {
@@ -35,3 +36,50 @@ describe("randomWalkablePoint", () => {
     expect(p).toEqual({ x: -1, y: -1 });
   });
 });
+
+describe("pickupSpots (climate field logs, REQ-049)", () => {
+  it("returns as many distinct walkable cells as requested on buildLabMap()", () => {
+    const map = buildLabMap();
+    const spots = pickupSpots(4, map, Math.random);
+    expect(spots.length).toBe(4);
+    const keys = new Set(spots.map((s) => `${s.x},${s.y}`));
+    expect(keys.size).toBe(4);
+    for (const spot of spots) {
+      expect(map[Math.floor(spot.y)]?.[Math.floor(spot.x)]).toBe(0);
+      // Cell centers, never wall-adjacent fractional positions.
+      expect(spot.x % 0.5).toBe(0);
+      expect(spot.y % 0.5).toBe(0);
+    }
+  });
+
+  it("is deterministic with the same RNG sequence", () => {
+    const a = pickupSpots(3, buildLabMap(), seeded(7));
+    const b = pickupSpots(3, buildLabMap(), seeded(7));
+    expect(a).toEqual(b);
+  });
+
+  it("never repeats a cell and covers at most the walkable cells", () => {
+    const map = [
+      [1, 0, 0],
+      [0, 1, 0],
+    ];
+    const spots = pickupSpots(10, map, Math.random);
+    expect(spots.length).toBe(4); // only 4 walkable cells exist
+    const keys = new Set(spots.map((s) => `${s.x},${s.y}`));
+    expect(keys.size).toBe(4);
+  });
+
+  it("returns nothing when the map has no walkable cells or count is 0", () => {
+    expect(pickupSpots(4, [[1, 1], [1, 1]], Math.random)).toEqual([]);
+    expect(pickupSpots(0, buildLabMap(), Math.random)).toEqual([]);
+  });
+});
+
+/** Deterministic LCG for tests: same seed, same sequence. */
+function seeded(seed: number): () => number {
+  let state = seed >>> 0;
+  return () => {
+    state = (Math.imul(state, 1664525) + 1013904223) >>> 0;
+    return state / 0x100000000;
+  };
+}
