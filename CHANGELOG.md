@@ -1,9 +1,31 @@
 # Changelog
 
+<!-- sdd-changelog:last-commit=9b943e17b1598f77f3ed84d9d373ff55fd283e49 -->
+
 All notable changes to this project will be documented in this file.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
+
+## [0.4.0] - 2026-12-28
+
+### Added
+
+- PocketBase integration (`src/services/pb.ts`, `src/services/savedRun.ts`): typed client over the official `pocketbase` SDK configured via `VITE_POCKETBASE_URL` (see `.env.example`); silent sign-up (`signUpOrIn`) with credentials persisted in localStorage (`adn-pb-credentials`); `submitScore`, `fetchTopScores` and `saveRun`/`loadRun` with per-player run ids (`adn-run-id:<playerId>`) and catchable `PbServiceError` degradation, so the game stays fully playable offline.
+- Global leaderboard: finished runs are submitted from the game-over screen (on name confirm or when leaving, guarded against duplicates) best-effort with a visible `sending`/`sent`/`failed` status; the start-menu leaderboard shows the PocketBase top 10 with the local board as offline fallback (`src/ui/Leaderboard.tsx`, `src/stores/scoresStore.ts`).
+- Saved runs: snapshot on pause/exit to menu (local always, remote best-effort) and a "Continuar" button that restores wave/score/health/ammo faithfully; wave restore lands on the saved wave via the pure `initialWave` helper and `OrganismManager.seekWave` (`src/game/engine.ts`, `src/game/organism.ts`, `src/stores/gameStore.ts`).
+- Backend on the VPS (via the `vps-windows` agent): dedicated `pocketbase@adn` instance at `https://api-adn.gatorojolab.com` (TLS, daily backups, admin panel SSH-only), collections `players`/`scores`/`runs` with ownership rules and rate limits; anonymous listing of `runs` blocked with a PB hook; CORS allowlist (dev origins + `adnadn.netlify.app` + `adn.gatorojolab.com`); DNS CNAME for the upcoming custom domain.
+- QA script `scripts/pb-validate.mjs`: 11 HTTP checks against the live instance (rules, ownership, run round-trip); 11/11 PASS.
+- Copy cleanup: all "Doom" references removed from UI copy, meta description, comments and the constitution.
+
+### Tests
+
+- 14 service tests with a fake PB client, plus integration tests for submission states, leaderboard fallback, snapshot/continue and the no-duplicate-submit guard; test env forces an empty `VITE_POCKETBASE_URL` for determinism. 140 tests in 17 files; typecheck/lint/format/build all clean.
+
+### Notes
+
+- Phase 4 of the roadmap complete. Phase 5 (integration, QA, Netlify deploy) is next; Phase 6 (intro cinematic via SandBase) was added to the roadmap.
+- Two independent validator rounds: round 1 found the wave-restore reset and the remote/local name mismatch (both fixed); round 2 PASS with a minor double-submit guard added afterwards. Checks were executed in the orchestrator session because the validator session lacks pnpm permissions (see `specs/2026-12-28-backend-leaderboard/validation.md`).
 
 ## [0.3.0] - 2026-12-28
 
