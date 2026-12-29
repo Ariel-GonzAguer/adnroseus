@@ -61,3 +61,9 @@
 - [x] Radar de proximidad centrado en el jugador (organismos cercanos como puntos).
 - [x] Créditos y versión: "creado por Gato Rojo Lab" (link a gatorojolab.com) en la landing; versión visible en landing y menú.
 - [x] Gato naranja de curación (sprite nano banana): aparece periódicamente y cura al contacto.
+
+## Phase 9 — Paredes con vida marina
+
+- [x] Spec SDD propia para las paredes: reemplazar las caras planas de roca por texturas de vida marina (corales, anémonas, mantas bioluminiscentes) manteniendo la legibilidad del raycaster.
+- [x] Sprites/tileables generados con nano banana y procesados al pipeline existente.
+- [x] Texturizado por distancia en el raycaster sin perder rendimiento (60 fps objetivo) ni accesibilidad (high-contrast mantiene paredes legibles).

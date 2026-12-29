@@ -142,6 +142,7 @@ export const SPRITE_MANIFEST: Array<{ key: string; file: string }> = [
   { key: "sanguis-drifter", file: "sanguis-drifter.png" },
   { key: "sanguis-spiker", file: "sanguis-spiker.png" },
   { key: "red-cat", file: "red-cat.png" },
+  { key: "wall-reef", file: "wall-reef.png" },
 ];
 
 /**
@@ -371,7 +372,9 @@ export class GameScene extends Phaser.Scene {
         ...(this.textures.exists("red-cat") ? { tex: "red-cat" } : {}),
       });
     }
-    this.worldRenderer.drawWorld(this.player, sprites);
+    this.worldRenderer.drawWorld(this.player, sprites, {
+      textured: !useSettingsStore.getState().highContrast,
+    });
     this.worldRenderer.drawRadar(
       this.player,
       this.manager.all.map((o) => ({ pos: o.pos, state: o.state })),

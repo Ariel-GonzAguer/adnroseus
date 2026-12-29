@@ -2,6 +2,31 @@
 
 <!-- sdd-changelog:last-commit=6f3b214a469ee52ce6ffe9e79c6295c1ec743e32 -->
 
+## [0.7.0] - 2026-12-28
+
+### Added
+
+- Reef wall textures (REQ-035, `src/game/render.ts` + `src/game/raycaster.ts`): the raycaster now samples a `wallX` hit coordinate per column (DDA, anti-mirror flip) and draws Wolfenstein-style texture columns of a deep-sea reef tile, with capped vertical repeats (≤ 3) on very close walls. Distance shading and side darkening are baked into cached pre-darkened tile variants (16 quantized steps), so the textured path is segment-only with no per-column overlay.
+- Wall tile asset (REQ-036): `public/sprites/wall-reef.png` (nano-banana 2.1 reef texture, 256×256, edges cross-faded by `scripts/process-wall-reef.mjs` for seamless tiling), precached in `SPRITE_MANIFEST` and service worker cache `adn-shell-v4`. Missing texture falls back to the flat path.
+- Wall helpers as pure functions: `wallTexX`, `wallSegments`, `wallShade` (exported, unit-tested) plus `PROJECTION` export.
+
+### Changed
+
+- High-contrast keeps the pre-Phase 9 flat walls bit-for-bit (colors, distance shading and bioluminescent veins unchanged); texture rendering is skipped via `drawWorld(..., { textured: !highContrast })` (`src/game/engine.ts`).
+
+### Fixed
+
+- Frame pacing measurement correction during validation: earlier ~50 fps readings were taken on the pause menu (menu particles), not in gameplay; in-game measurements show 121 fps with textured walls (p95 8.5 ms, 120 Hz display), matching the flat path.
+
+### Tests
+
+- 207 tests in 25 files: new pixel tests (vertical texture variation, exact flat color under high-contrast, y-side vs x-side darkening), draw-call budget spy (≤ 3 drawImage/column, 0 overlays), tile continuity of edges, `wallX` unit tests in the raycaster; typecheck/lint/format/build all clean.
+
+### Notes
+
+- Phase 9 of the roadmap complete (`specs/2026-12-28-paredes-vida-marina/`, 4/4 VAL PASS; independent validator + re-verified fixes H1-H3). REQ-038 AC adjusted via change log with Ariel's approval (pre-baked shading instead of per-column overlay).
+- Pending: none for this phase. Next candidate phases: intro cinematic (Phase 6, videos via SandBase).
+
 ## [0.6.0] - 2026-12-29
 
 ### Added

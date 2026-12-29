@@ -29,6 +29,20 @@ describe("castRays", () => {
     expect(center.distance).toBeCloseTo(5.5, 3);
   });
 
+  it("computes wallX in [0,1) centered on the hit for straight-ahead rays", () => {
+    // dir=0 from y=2.5: the x-side wall is struck at y=2.5 → wallX 0.5.
+    const hitsX = castRays(map, { x: 2.5, y: 2.5 }, 0, fov, 161);
+    const centerX = hitsX[80];
+    expect(centerX.wallX).toBeGreaterThanOrEqual(0);
+    expect(centerX.wallX).toBeLessThan(1);
+    expect(centerX.wallX).toBeCloseTo(0.5, 3);
+    // dir=-PI/2 from x=2.5: the y-side border is struck at x=2.5 → 0.5.
+    const hitsY = castRays(map, { x: 2.5, y: 2.5 }, -Math.PI / 2, fov, 161);
+    const centerY = hitsY[80];
+    expect(centerY.side).toBe(1);
+    expect(centerY.wallX).toBeCloseTo(0.5, 3);
+  });
+
   it("value and side are consistent for border walls", () => {
     const hits = castRays(map, { x: 2.5, y: 2.5 }, 0, fov, 161);
     for (const h of hits) {

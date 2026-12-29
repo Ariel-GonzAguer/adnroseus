@@ -14,15 +14,76 @@ import { damageColor, lifeBarGeom, radarPoint } from "./combatFeedback";
 /** Screen resolution of the raycast render (columns of wall slices). */
 export const RENDER_WIDTH = 320;
 /** Projection factor: wall height = (screenH / dist) * PROJECTION. */
-const PROJECTION = 1.2;
+export const PROJECTION = 1.2;
 /** Texture key of the raycast view canvas. */
 const CANVAS_KEY = "raycast-view";
+/** Texture key of the reef wall tile. */
+export const WALL_TEX_KEY = "wall-reef";
+/** Max vertical repeats of the wall tile on extremely close walls. */
+export const MAX_WALL_REPEATS = 3;
 /** Radar radius on screen (px). */
 const RADAR_RADIUS = 55;
 /** Radar range in grid units (the organisms' chase range). */
 const RADAR_RANGE = CHASE_RANGE;
 /** Quantized damage-tint stages per texture (0 = untouched, 10 = near death). */
 const TINT_STAGES = 10;
+
+/**
+ * Maps a wall hit coordinate (0..1) to a texture source x (texel column).
+ *
+ * @param wallX Horizontal hit coordinate inside the wall face, 0..1.
+ * @param texW Texture width in px.
+ * @returns Clamped integer texel column to sample.
+ *
+ * @example
+ * ```ts
+ * wallTexX(0.5, 256) // => 128
+ * wallTexX(1.7, 256) // => 255 (clamped)
+ * ```
+ */
+export function wallTexX(wallX: number, texW: number): number {
+  const f = Math.min(Math.max(wallX, 0), 1 - 1e-6);
+  return Math.min(texW - 1, Math.floor(f * texW));
+}
+
+/**
+ * Number of vertical tile repeats for a wall of projected height `lineH`
+ * (capped so very close walls stretch instead of exploding draw calls).
+ *
+ * @param lineH Projected wall height in px.
+ * @param texH Texture height in px.
+ * @param max Maximum allowed repeats.
+ * @returns Number of vertical segments to draw (>= 1).
+ *
+ * @example
+ * ```ts
+ * wallSegments(300, 256) // => 2
+ * wallSegments(100, 256) // => 1
+ * ```
+ */
+export function wallSegments(lineH: number, texH: number, max = MAX_WALL_REPEATS): number {
+  if (lineH <= texH) return 1;
+  return Math.min(max, Math.ceil(lineH / texH));
+}
+
+/**
+ * Translucent black overlay alpha for a wall column: distance shading plus
+ * extra darkening for y-side faces (same visual weight as the flat mode).
+ *
+ * @param dist Perpendicular distance to the wall.
+ * @param side Hit side (0 = x-side, 1 = y-side).
+ * @returns Overlay alpha 0..0.85.
+ *
+ * @example
+ * ```ts
+ * wallShade(2, 0) // ~0.83
+ * wallShade(2, 1) // ~1 capped to 0.85
+ * ```
+ */
+export function wallShade(dist: number, side: 0 | 1): number {
+  const shade = Math.max(0.15, 1 - dist / 12);
+  return Math.min(0.85, 1 - shade + (side === 1 ? 0.18 : 0));
+}
 
 /**
  * Computes the source slice of a billboard texture for one screen column.
@@ -86,6 +147,10 @@ export class RenderScene {
   private g: Phaser.GameObjects.Graphics | null = null;
   /** Damage-tinted texture variants: cache key `${texKey}#${stage}`. */
   private tintCache = new Map<string, CanvasImageSource & { width: number; height: number }>();
+  /** Pre-darkened wall tile variants keyed by quantized shade alpha. */
+  private shadeCache = new Map<number, CanvasImageSource & { width: number; height: number }>();
+  /** Quantized shade steps for the pre-darkened wall tile cache. */
+  private static readonly WALL_SHADE_STEPS = 16;
   /** Factory for offscreen canvases (injectable for tests). */
   private createOffscreen: (w: number, h: number) => CanvasRenderingContext2D | null;
 
@@ -175,12 +240,46 @@ export class RenderScene {
   }
 
   /**
+   * Returns the pre-darkened wall tile for a distance/side pair, generating
+   * one cached variant per quantized shade step. Baking the shade into the
+   * texture removes the per-column overlay fillRect from the hot path.
+   *
+   * @param tex Base reef tile.
+   * @param dist Perpendicular distance to the wall.
+   * @param side Hit side (0 = x-side, 1 = y-side).
+   * @returns The (possibly cached) darkened tile, or the base tile.
+   */
+  private shadedWallTex(
+    tex: CanvasImageSource & { width: number; height: number },
+    dist: number,
+    side: 0 | 1,
+  ): CanvasImageSource & { width: number; height: number } {
+    const steps = RenderScene.WALL_SHADE_STEPS;
+    const dark = Math.round(wallShade(dist, side) * steps) / steps;
+    if (dark <= 0.01) return tex;
+    const cached = this.shadeCache.get(dark);
+    if (cached) return cached;
+    const ctx = this.createOffscreen(tex.width, tex.height);
+    if (!ctx) return tex;
+    ctx.drawImage(tex, 0, 0);
+    ctx.fillStyle = "#000000";
+    ctx.globalAlpha = dark;
+    ctx.fillRect(0, 0, tex.width, tex.height);
+    ctx.globalAlpha = 1;
+    const canvas = ctx.canvas as CanvasImageSource & { width: number; height: number };
+    this.shadeCache.set(dark, canvas);
+    return canvas;
+  }
+
+  /**
    * Draws the 3D view for the current player state and sprites.
    *
    * @param player Current player position/angle.
    * @param sprites Sprites to project (angle offset, distance, color, size).
+   * @param opts `textured: false` forces flat walls (high-contrast mode);
+   *   defaults to textured when the reef tile is available.
    */
-  drawWorld(player: PlayerState, sprites: SpriteDraw[]): void {
+  drawWorld(player: PlayerState, sprites: SpriteDraw[], opts?: { textured?: boolean }): void {
     const w = this.w;
     const h = this.h;
     const cols = Math.min(RENDER_WIDTH, Math.floor(w));
@@ -192,26 +291,55 @@ export class RenderScene {
     this.paint(0x04080f, 1, 0, 0, w, h / 2);
     this.paint(0x0a1422, 1, 0, h / 2, w, h / 2);
 
+    // Reef wall texture when available and allowed (flat under high-contrast
+    // or when the tile is missing).
+    const wallTex = opts?.textured === false ? null : this.sourceImage(WALL_TEX_KEY);
     for (const hit of hits) {
       const lineH = Math.min(h * 4, (h / hit.distance) * PROJECTION);
       const y0 = (h - lineH) / 2;
       const shade = Math.max(0.15, 1 - hit.distance / 12);
-      // Abyssal rock faces; every ~48th column carries a bioluminescent vein.
-      const vein = hit.column % 48 < 2;
-      const base = vein ? 0x1f6f8a : hit.side === 1 ? 0x16273d : 0x1f3552;
-      const c = Phaser.Display.Color.IntegerToColor(base);
-      this.paint(
-        Phaser.Display.Color.GetColor(
-          Math.round(c.red * shade),
-          Math.round(c.green * shade),
-          Math.round(c.blue * shade),
-        ),
-        1,
-        hit.column * colWidth,
-        y0,
-        colWidth + 0.5,
-        lineH,
-      );
+      if (wallTex && this.ctx) {
+        // Wolfenstein-style column sampling: one texel column stretched to
+        // the projected wall height, repeated (capped) on very close walls.
+        // Nearest-neighbor keeps the pixel-art look and is cheaper to scale.
+        this.ctx.imageSmoothingEnabled = false;
+        const srcX = wallTexX(hit.wallX, wallTex.width);
+        const segs = wallSegments(lineH, wallTex.height);
+        const segH = lineH / segs;
+        const shaded = this.shadedWallTex(wallTex, hit.distance, hit.side);
+        for (let i = 0; i < segs; i++) {
+          this.ctx.drawImage(
+            shaded,
+            srcX,
+            0,
+            1,
+            shaded.height,
+            hit.column * colWidth,
+            y0 + i * segH,
+            colWidth + 0.5,
+            segH,
+          );
+        }
+        this.ctx.imageSmoothingEnabled = true;
+      } else {
+        // Flat abyssal rock faces; every ~48th column carries a
+        // bioluminescent vein (high-contrast/fallback keeps this mode).
+        const vein = hit.column % 48 < 2;
+        const base = vein ? 0x1f6f8a : hit.side === 1 ? 0x16273d : 0x1f3552;
+        const c = Phaser.Display.Color.IntegerToColor(base);
+        this.paint(
+          Phaser.Display.Color.GetColor(
+            Math.round(c.red * shade),
+            Math.round(c.green * shade),
+            Math.round(c.blue * shade),
+          ),
+          1,
+          hit.column * colWidth,
+          y0,
+          colWidth + 0.5,
+          lineH,
+        );
+      }
     }
 
     // Sprites: far to near with z-buffer occlusion.

@@ -15,6 +15,8 @@ export interface RayHit {
   side: 0 | 1;
   /** The wall grid value that was hit. */
   value: number;
+  /** Horizontal hit coordinate inside the wall face, 0..1 (for texturing). */
+  wallX: number;
 }
 
 /**
@@ -55,7 +57,7 @@ export function castRays(
     let mapX = Math.floor(pos.x);
     let mapY = Math.floor(pos.y);
     if (map[mapY] === undefined || map[mapY][mapX] === undefined) {
-      hits.push({ column, distance: Number.POSITIVE_INFINITY, side: 0, value: 0 });
+      hits.push({ column, distance: Number.POSITIVE_INFINITY, side: 0, value: 0, wallX: 0 });
       continue;
     }
 
@@ -91,13 +93,19 @@ export function castRays(
     }
 
     if (!hit) {
-      hits.push({ column, distance: Number.POSITIVE_INFINITY, side: 0, value: 0 });
+      hits.push({ column, distance: Number.POSITIVE_INFINITY, side: 0, value: 0, wallX: 0 });
       continue;
     }
 
     // Perpendicular distance (fisheye correction).
     const perpDist = side === 0 ? sideDistX - deltaDistX : sideDistY - deltaDistY;
-    hits.push({ column, distance: Math.max(perpDist, 0.01), side, value });
+    // Horizontal hit coordinate inside the wall face (0..1), flipped per
+    // ray direction so textures don't mirror between opposite views.
+    let wallX = side === 0 ? pos.y + perpDist * rayDirY : pos.x + perpDist * rayDirX;
+    wallX -= Math.floor(wallX);
+    if (side === 0 && rayDirX > 0) wallX = 1 - wallX;
+    if (side === 1 && rayDirY < 0) wallX = 1 - wallX;
+    hits.push({ column, distance: Math.max(perpDist, 0.01), side, value, wallX });
   }
   return hits;
 }
