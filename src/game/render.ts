@@ -23,19 +23,25 @@ import { angleOffset, spriteHeight, spriteScreenX } from "./geometry";
 import { CHASE_RANGE } from "./organism";
 import { damageColor, lifeBarGeom, radarPoint } from "./combatFeedback";
 import {
+  CAUSTIC_PERIOD_MS,
   FOG_CUTOFF,
   FOG_WATER,
   bubbles,
-  causticPhase,
   fogStrength,
   growthVariant,
   snowParticles,
   swayPhase,
-  type WallProp,
 } from "./atmosphere";
 
 /** Screen resolution of the raycast render (columns of wall slices). */
 export const RENDER_WIDTH = 320;
+
+/**
+ * Maximum vertical resolution of the floor/ceiling buffers. Sampling 240
+ * rows (the 320x240 design reference) keeps the pixel-art look and the JS
+ * cost per frame bounded when the view canvas is larger.
+ */
+const SURFACE_ROWS = 120;
 /** Projection factor: wall height = (screenH / dist) * PROJECTION. */
 export const PROJECTION = 1.2;
 /** Texture key of the raycast view canvas. */
@@ -393,8 +399,13 @@ export class RenderScene {
     variant: number,
     growth: GrowthSprites | null,
   ): SpriteImage {
-    const step = Math.min(FOG_STEPS - 1, Math.floor((Math.min(dist, FOG_CUTOFF) / FOG_CUTOFF) * FOG_STEPS));
-    const qDist = ((step + 0.5) / FOG_STEPS) * FOG_CUTOFF;
+    const step = Math.min(
+      FOG_STEPS - 1,
+      Math.floor((Math.min(dist, FOG_CUTOFF) / FOG_CUTOFF) * FOG_STEPS),
+    );
+    // The last bucket (at/after the cutoff) is exact water color: the
+    // silhouette fully dissolves instead of keeping a residual texture tint.
+    const qDist = dist >= FOG_CUTOFF ? FOG_CUTOFF : ((step + 0.5) / FOG_STEPS) * FOG_CUTOFF;
     const vTag = growth ? variant : -1;
     const key = `${base.width}x${base.height}:${vTag}:${step}:${side}`;
     const cached = this.wallVariantCache.get(key);
@@ -468,18 +479,20 @@ export class RenderScene {
     if (hit) return hit;
     const ctx = this.createOffscreen(cols, rows);
     if (!ctx) return null;
-    const entry: SurfaceBuffer = { ctx, img: ctx.createImageData(cols, rows) };
+    const img = ctx.createImageData(cols, rows);
+    img.data.fill(255);
+    const entry: SurfaceBuffer = { ctx, img };
     this.surfaces.set(key, entry);
     return entry;
   }
 
   /**
    * Projects the floor or ceiling per scanline: each row maps to a constant
-   * world distance (`rowDistance = camZ / p`), so it samples a straight
-   * line of the repeating tile. Pixels are written into an offscreen
-   * ImageData buffer (fog and depth gradient included), uploaded once and
-   * blitted with a single `drawImage`. Only a handful of blended ops per
-   * pixel, no per-pixel canvas calls.
+   * world distance (`rowDistance = camZ / p`), so every pixel samples the
+   * repeating tile along its own ray direction. Pixels are written into an
+   * offscreen ImageData buffer (fog, depth gradient and 2D caustics baked in),
+   * uploaded once and blitted with a single `drawImage`. No canvas calls per
+   * pixel, no `getImageData`/`filter` in the hot path.
    *
    * @param kind Which surface to draw.
    * @param player Current player position/angle.
@@ -499,31 +512,63 @@ export class RenderScene {
     const w = this.w;
     const h = this.h;
     const cols = Math.min(RENDER_WIDTH, Math.floor(w));
-    const rows = kind === "floor" ? h - horizon : horizon;
+    const screenRows = kind === "floor" ? h - horizon : horizon;
+    // The surface buffer is computed at a fixed low resolution (pixel-art
+    // look) and upscaled in one blit, so the per-pixel JS cost stays bounded
+    // regardless of the canvas size (e.g. 1536x730 in a desktop viewport).
+    const rows = Math.min(screenRows, SURFACE_ROWS);
     if (cols <= 0 || rows <= 0) return false;
     const surface = this.surfaceFor(cols, rows);
     if (!surface) return false;
     const buf = surface.img.data;
     const camZ = (h * PROJECTION) / 2;
-    const a0 = player.dir - FOV / 2;
-    const a1 = player.dir + FOV / 2;
-    const rdx0 = Math.cos(a0);
-    const rdy0 = Math.sin(a0);
-    const rdx1 = Math.cos(a1);
-    const rdy1 = Math.sin(a1);
+    // Per-column ray directions: same angular model as the wall raycaster.
+    const dirX = new Float32Array(cols);
+    const dirY = new Float32Array(cols);
+    for (let c = 0; c < cols; c++) {
+      const a = player.dir - FOV / 2 + (cols === 1 ? 0 : (c / (cols - 1)) * FOV);
+      dirX[c] = Math.cos(a);
+      dirY[c] = Math.sin(a);
+    }
     const size = tile.size;
+    const mask = tile.mask;
     const tr = tile.r;
     const tg = tile.g;
     const tb = tile.b;
     const baseShade = kind === "floor" ? 0.95 : 0.78;
     const causticAmp = kind === "floor" ? 0.07 : 0.14;
-    const causticRow = kind === "floor" ? 0 : 1;
     const wr = FOG_WATER.r;
     const wg = FOG_WATER.g;
     const wb = FOG_WATER.b;
+    const posXSize = player.pos.x * size;
+    const posYSize = player.pos.y * size;
+    // Caustics are evaluated once per 8-px block. `sin(A + kx)` expands to
+    // `sinA * cos(kx) + cosA * sin(kx)`, so four trig calls per scanline
+    // reproduce the exact `causticPhase(t, bx, y)` value for every block.
+    const BLOCK = 8;
+    const BLOCK_SHIFT = 3;
+    const blocks = Math.ceil(cols / BLOCK);
+    const cosX1 = new Float32Array(blocks);
+    const sinX1 = new Float32Array(blocks);
+    const cosX2 = new Float32Array(blocks);
+    const sinX2 = new Float32Array(blocks);
+    for (let b = 0; b < blocks; b++) {
+      const bx = b * BLOCK;
+      cosX1[b] = Math.cos(bx * 0.37);
+      sinX1[b] = Math.sin(bx * 0.37);
+      cosX2[b] = Math.cos(bx * 0.71);
+      sinX2[b] = Math.sin(bx * 0.71);
+    }
+    const phase =
+      (((t % CAUSTIC_PERIOD_MS) + CAUSTIC_PERIOD_MS) % CAUSTIC_PERIOD_MS) / CAUSTIC_PERIOD_MS;
+    const baseAngle = Math.PI * 2 * phase;
+    const mRs = new Uint16Array(blocks);
+    const mGs = new Uint16Array(blocks);
+    const mBs = new Uint16Array(blocks);
     for (let row = 0; row < rows; row++) {
-      // Distance of this scanline: p = rows away from the horizon.
-      const p = kind === "floor" ? row + 0.5 : rows - row - 0.5;
+      // Distance of this scanline: p = screen pixels away from the horizon.
+      const rel = (row + 0.5) / rows;
+      const p = kind === "floor" ? rel * screenRows : (1 - rel) * screenRows;
       const rowDist = camZ / p;
       const [sr, sg, sb] = fogStrength(rowDist);
       let o = row * cols * 4;
@@ -533,49 +578,57 @@ export class RenderScene {
           buf[o] = wr;
           buf[o + 1] = wg;
           buf[o + 2] = wb;
-          buf[o + 3] = 255;
           o += 4;
         }
         continue;
       }
+      // 2D caustic wave per block along this scanline (frozen when t = 0).
+      const angA = baseAngle + row * 1.13;
+      const angB = baseAngle * 2 - row * 0.59;
+      const sinA = Math.sin(angA);
+      const cosA = Math.cos(angA);
+      const sinB = Math.sin(angB);
+      const cosB = Math.cos(angB);
       // Depth gradient: lighter toward the top of the screen, darker below.
-      const grad = 1 - 0.3 * (row / rows);
-      const caustic = 1 + causticAmp * causticPhase(t, row, causticRow);
-      const shade = baseShade * grad * caustic;
-      const mR = Math.min(512, Math.round((1 - sr) * shade * 256));
-      const mG = Math.min(512, Math.round((1 - sg) * shade * 256));
-      const mB = Math.min(512, Math.round((1 - sb) * shade * 256));
+      const grad = baseShade * (1 - 0.3 * (row / rows));
       const addR = Math.round(wr * sr);
       const addG = Math.round(wg * sg);
       const addB = Math.round(wb * sb);
-      const stepX = (rowDist * (rdx1 - rdx0) * size) / cols;
-      const stepY = (rowDist * (rdy1 - rdy0) * size) / cols;
-      let fx = (player.pos.x + rowDist * rdx0) * size;
-      let fy = (player.pos.y + rowDist * rdy0) * size;
+      const fR = (1 - sr) * grad;
+      const fG = (1 - sg) * grad;
+      const fB = (1 - sb) * grad;
+      for (let b = 0; b < blocks; b++) {
+        const wave =
+          (sinA * cosX1[b] + cosA * sinX1[b] + 0.5 * (sinB * cosX2[b] + cosB * sinX2[b])) / 1.5;
+        const shade = 1 + causticAmp * wave;
+        mRs[b] = Math.min(1024, Math.round(fR * shade * 256));
+        mGs[b] = Math.min(1024, Math.round(fG * shade * 256));
+        mBs[b] = Math.min(1024, Math.round(fB * shade * 256));
+      }
+      const k = rowDist * size;
       if (tile.powerOfTwo) {
-        const mask = tile.mask;
         for (let c = 0; c < cols; c++) {
-          const ti = ((Math.floor(fy) & mask) * size) + (Math.floor(fx) & mask);
-          buf[o] = ((tr[ti] * mR) >> 8) + addR;
-          buf[o + 1] = ((tg[ti] * mG) >> 8) + addG;
-          buf[o + 2] = ((tb[ti] * mB) >> 8) + addB;
-          buf[o + 3] = 255;
+          const tx = Math.floor(posXSize + k * dirX[c]) & mask;
+          const ty = Math.floor(posYSize + k * dirY[c]) & mask;
+          const ti = ty * size + tx;
+          const b = c >> BLOCK_SHIFT;
+          buf[o] = ((tr[ti] * mRs[b]) >> 8) + addR;
+          buf[o + 1] = ((tg[ti] * mGs[b]) >> 8) + addG;
+          buf[o + 2] = ((tb[ti] * mBs[b]) >> 8) + addB;
           o += 4;
-          fx += stepX;
-          fy += stepY;
         }
       } else {
         for (let c = 0; c < cols; c++) {
-          const tx = ((Math.floor(fx) % size) + size) % size;
-          const ty = ((Math.floor(fy) % size) + size) % size;
+          const fx = Math.floor(posXSize + k * dirX[c]);
+          const fy = Math.floor(posYSize + k * dirY[c]);
+          const tx = ((fx % size) + size) % size;
+          const ty = ((fy % size) + size) % size;
           const ti = ty * size + tx;
-          buf[o] = ((tr[ti] * mR) >> 8) + addR;
-          buf[o + 1] = ((tg[ti] * mG) >> 8) + addG;
-          buf[o + 2] = ((tb[ti] * mB) >> 8) + addB;
-          buf[o + 3] = 255;
+          const b = c >> BLOCK_SHIFT;
+          buf[o] = ((tr[ti] * mRs[b]) >> 8) + addR;
+          buf[o + 1] = ((tg[ti] * mGs[b]) >> 8) + addG;
+          buf[o + 2] = ((tb[ti] * mBs[b]) >> 8) + addB;
           o += 4;
-          fx += stepX;
-          fy += stepY;
         }
       }
     }
@@ -591,7 +644,7 @@ export class RenderScene {
       0,
       kind === "floor" ? horizon : 0,
       w,
-      rows,
+      screenRows,
     );
     return true;
   }
@@ -710,7 +763,9 @@ export class RenderScene {
     // Sprites: far to near with z-buffer occlusion. Wall-attached props are
     // merged in the same sorted pass so they clip against walls and organisms.
     const drawProps = textured && this.growth !== null && this.props.length > 0;
-    const allSprites: SpriteDraw[] = drawProps ? [...sprites, ...this.propSprites(player)] : sprites;
+    const allSprites: SpriteDraw[] = drawProps
+      ? [...sprites, ...this.propSprites(player)]
+      : sprites;
     const sorted = [...allSprites].sort((a, b) => b.dist - a.dist);
     const colOf = (screenX: number) => Math.floor(screenX / colWidth);
     for (const s of sorted) {
@@ -788,7 +843,8 @@ export class RenderScene {
 
     // Ambient particles: marine snow (parallax by look direction) and
     // occasional rising bubbles. At most MAX_SNOW + MAX_BUBBLES fillRects.
-    const atmosphereOn = textured && this.ctx !== null && (this.floorTex !== null || this.ceilTex !== null);
+    const atmosphereOn =
+      textured && this.ctx !== null && (this.floorTex !== null || this.ceilTex !== null);
     if (atmosphereOn) {
       for (const p of snowParticles(player.dir, t, w, h, reduceMotion)) {
         this.paint(0xcfeef7, p.alpha, p.x, p.y, p.width, p.height);
@@ -911,6 +967,24 @@ export class RenderScene {
   }
 }
 
+/** A kelp or anemone billboard anchored to an open wall face. */
+export interface WallProp {
+  /** World x in grid units (slightly in front of the wall face). */
+  x: number;
+  /** World y in grid units. */
+  y: number;
+  /** Texture key of the prop sprite. */
+  tex: "kelp" | "anemone";
+  /** Stable coordinate that drives the sway phase. */
+  coord: number;
+  /** Relative size: lineH = (h / dist) * size. */
+  size: number;
+  /** Unit normal pointing from the wall face into the open cell. */
+  nx: number;
+  /** Unit normal pointing from the wall face into the open cell. */
+  ny: number;
+}
+
 /**
  * Builds the deterministic list of wall-attached props (kelp/anemone
  * billboards) from the map: every open wall face has a 1-in-3 chance, the
@@ -941,17 +1015,23 @@ export function buildWallProps(map: WorldMap): WallProp[] {
       for (const [dx, dy, s] of dirs) {
         const nr = map[my + dy];
         if (!nr || nr[mx + dx] === undefined || nr[mx + dx] !== 0) continue;
-        let h = Math.imul(mx * 31 + 7, 374761393) ^ Math.imul(my * 17 + 3, 668265263) ^ Math.imul(s + 1, 2246822519);
+        let h =
+          Math.imul(mx * 31 + 7, 374761393) ^
+          Math.imul(my * 17 + 3, 668265263) ^
+          Math.imul(s + 1, 2246822519);
         h = Math.imul(h ^ (h >>> 13), 1274126177);
         h = (h ^ (h >>> 16)) >>> 0;
         if (h % 3 !== 0) continue;
         const kind = (h >>> 5) % 2 === 0 ? "kelp" : "anemone";
         props.push({
-          x: mx + 0.5 + dx * 0.5 - dx * 0.12,
-          y: my + 0.5 + dy * 0.5 - dy * 0.12,
+          // 0.12 cells in front of the wall face, inside the open neighbour.
+          x: mx + 0.5 + dx * 0.62,
+          y: my + 0.5 + dy * 0.62,
           tex: kind,
           coord: mx * 1.31 + my * 2.17 + s * 0.73,
           size: kind === "kelp" ? 1.05 : 0.5,
+          nx: dx,
+          ny: dy,
         });
       }
     }

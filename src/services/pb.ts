@@ -6,10 +6,9 @@
  */
 import PocketBase from "pocketbase";
 
-/** Final score submitted to the leaderboard. */
+/** Final score submitted to the leaderboard. The server derives the displayed
+ * name from the authenticated player's username, so it is not part of it. */
 export interface ScoreInput {
-  /** Player display name. */
-  name: string;
   /** Final score of the run. */
   score: number;
   /** Wave reached when the run ended. */
@@ -24,6 +23,7 @@ export interface ScoreRecord {
   wave: number;
   /** Id of the owning player record. */
   player: string;
+  /** ISO UTC creation timestamp (also used to break score ties). */
   created: string;
 }
 
@@ -51,20 +51,46 @@ export interface PbClientLike {
   readonly authStore: { record: { id: string } | null };
 }
 
+/** Category of a service failure, used by callers to react without parsing text. */
+export type PbErrorKind = "validation" | "auth" | "rate-limit" | "offline" | "unknown";
+
+/** Backend validation limits mirrored locally before calling PocketBase. */
+export const MAX_WAVE = 500;
+export const MAX_SCORE = 1_000_000;
+export const MAX_SCORE_PER_WAVE = 2000;
+
+/** Allowed player username: 2..30 chars of ASCII letters, digits, space, _ or -. */
+export const USERNAME_PATTERN = /^[A-Za-z0-9_\- ]{2,30}$/;
+
+/** User-facing messages for the backend's anti-abuse responses. */
+export const SCORE_RATE_LIMIT_MESSAGE = "Esperá unos segundos antes de enviar otro puntaje.";
+export const ATTEMPTS_RATE_LIMIT_MESSAGE =
+  "Demasiados intentos. Esperá unos minutos antes de reintentar.";
+export const INVALID_CREDENTIALS_MESSAGE = "Usuario o contraseña inválidos.";
+
 /** Service-level failure (config missing, network, backend rule rejection). */
 export class PbServiceError extends Error {
+  /** HTTP-like status reported by PocketBase (undefined for local/network failures). */
+  readonly status?: number;
+  /** Machine-readable failure category. */
+  readonly kind: PbErrorKind;
+
   /**
    * @param message Human-readable reason.
-   * @param cause Original error, when any.
+   * @param options Original cause, status and failure category.
    *
    * @example
    * ```ts
-   * try { await submitScore(input) } catch (e) { if (e instanceof PbServiceError) showOffline() }
+   * try { await submitScore(input) } catch (e) {
+   *   if (e instanceof PbServiceError && e.status === 429) showRateLimit(e.message)
+   * }
    * ```
    */
-  constructor(message: string, options?: { cause?: unknown }) {
-    super(message, options);
+  constructor(message: string, options?: { cause?: unknown; status?: number; kind?: PbErrorKind }) {
+    super(message, { cause: options?.cause });
     this.name = "PbServiceError";
+    this.status = options?.status;
+    this.kind = options?.kind ?? "unknown";
   }
 }
 
@@ -76,6 +102,116 @@ export const RUN_ID_KEY = "adnroseus-run-id";
 /** Reads the instance URL from Vite env (undefined outside Vite too). */
 function envUrl(): string | undefined {
   return (import.meta.env ?? {}).VITE_POCKETBASE_URL as string | undefined;
+}
+
+/**
+ * Reads an HTTP-like status from a PocketBase SDK error, when present.
+ *
+ * @param error Unknown thrown value.
+ * @returns Numeric status or undefined.
+ *
+ * @example
+ * ```ts
+ * errorStatus({ status: 429 }) // 429
+ * errorStatus(new Error("offline")) // undefined
+ * ```
+ */
+function errorStatus(error: unknown): number | undefined {
+  const status = (error as { status?: unknown } | null)?.status;
+  return typeof status === "number" ? status : undefined;
+}
+
+/**
+ * Extracts PocketBase field validation codes from `error.response.data`.
+ *
+ * @param error Unknown thrown value.
+ * @returns Field validation codes (empty when absent).
+ *
+ * @example
+ * ```ts
+ * validationCodes({ response: { data: { username: { code: "validation_not_unique" } } } })
+ * // ["validation_not_unique"]
+ * ```
+ */
+function validationCodes(error: unknown): string[] {
+  const data = (error as { response?: { data?: unknown } } | null)?.response?.data;
+  if (!data || typeof data !== "object") return [];
+  return Object.values(data as Record<string, unknown>)
+    .map((field) =>
+      field && typeof field === "object" ? (field as { code?: unknown }).code : undefined,
+    )
+    .filter((code): code is string => typeof code === "string");
+}
+
+/**
+ * True when the error represents a network/offline failure (no HTTP status).
+ *
+ * @param error Unknown thrown value.
+ * @returns True when there is no HTTP status or it is 0.
+ *
+ * @example
+ * ```ts
+ * isOffline(new TypeError("Failed to fetch")) // true
+ * isOffline({ status: 400 }) // false
+ * ```
+ */
+function isOffline(error: unknown): boolean {
+  const status = errorStatus(error);
+  return status === undefined || status === 0;
+}
+
+/**
+ * Validates a player username locally, matching the backend rule
+ * (`^[A-Za-z0-9_\- ]{2,30}$` after trimming). Does not call the backend.
+ *
+ * @param username Raw user input.
+ * @returns User-facing error message, or null when valid.
+ *
+ * @example
+ * ```ts
+ * validateUsername("  Ariel_01 ") // null
+ * validateUsername("Anónimo") // "Usá solo letras, números, espacios, _ o -."
+ * ```
+ */
+export function validateUsername(username: string): string | null {
+  const trimmed = username.trim();
+  if (trimmed.length === 0) return "Ingresá un nombre de jugador.";
+  if (trimmed.length < 2 || trimmed.length > 30) {
+    return "El nombre debe tener entre 2 y 30 caracteres.";
+  }
+  if (!USERNAME_PATTERN.test(trimmed)) {
+    return "Usá solo letras, números, espacios, _ o -.";
+  }
+  return null;
+}
+
+/**
+ * Validates a score/wave pair locally before hitting the backend:
+ * integers >= 0, wave <= 500, score <= 1,000,000 and
+ * score <= (wave + 1) * 2000.
+ *
+ * @param input Final score and wave.
+ * @returns User-facing error message, or null when valid.
+ *
+ * @example
+ * ```ts
+ * validateScoreInput({ score: 470, wave: 3 }) // null
+ * validateScoreInput({ score: 9000, wave: 1 }) // "El puntaje no es coherente con la oleada alcanzada."
+ * ```
+ */
+export function validateScoreInput(input: { score: number; wave: number }): string | null {
+  const { score, wave } = input;
+  if (!Number.isInteger(score) || !Number.isInteger(wave)) {
+    return "El puntaje y la oleada deben ser números enteros.";
+  }
+  if (score < 0) return "El puntaje no puede ser negativo.";
+  if (wave < 0) return "La oleada no puede ser negativa.";
+  if (wave > MAX_WAVE) return `La oleada no puede superar ${MAX_WAVE}.`;
+  if (score > MAX_SCORE) return `El puntaje no puede superar ${MAX_SCORE}.`;
+  if (score > (wave + 1) * MAX_SCORE_PER_WAVE) {
+    return "El puntaje no es coherente con la oleada alcanzada.";
+  }
+  return null;
 }
 
 /** Whether remote features are configured (URL present). */
@@ -101,7 +237,9 @@ export function getPb(): PbClientLike {
   if (client) return client;
   const url = envUrl();
   if (!url) {
-    throw new PbServiceError("VITE_POCKETBASE_URL is not configured; running offline");
+    throw new PbServiceError("VITE_POCKETBASE_URL is not configured; running offline", {
+      kind: "offline",
+    });
   }
   client = new PocketBase(url) as unknown as PbClientLike;
   return client;
@@ -144,89 +282,198 @@ export function randomPassword(length = 24): string {
 }
 
 /**
- * Silent sign-up/sign-in for the player. Reuses locally stored credentials
- * when the name matches (idempotent across reloads); creates the player
- * otherwise. If the name is taken by another local profile, fails with a
- * clear error so the UI can ask for another name.
+ * Maps a failed `players` auth call to a generic, non-enumerating error.
  *
- * @param name Player display name (also the username).
- * @param client Optional client override (tests).
- * @returns The authenticated player record.
- * @throws {PbServiceError} On network errors or taken names.
+ * @param cause Original SDK/network error.
+ * @returns User-facing PbServiceError.
  *
  * @example
  * ```ts
- * const player = await signUpOrIn("Ariel")
+ * mapAuthError({ status: 400 }).message // "Usuario o contraseña inválidos."
+ * ```
+ */
+function mapAuthError(cause: unknown): PbServiceError {
+  const status = errorStatus(cause);
+  if (status === 429) {
+    return new PbServiceError(ATTEMPTS_RATE_LIMIT_MESSAGE, { cause, status, kind: "rate-limit" });
+  }
+  if (isOffline(cause)) {
+    return new PbServiceError("No se pudo conectar con el servidor.", { cause, kind: "offline" });
+  }
+  if (status === 400 || status === 401 || status === 403 || status === 404) {
+    // Invalid password and nonexistent user both return 400 "Failed to authenticate.";
+    // always surface the same generic message so the reason cannot be enumerated.
+    return new PbServiceError(INVALID_CREDENTIALS_MESSAGE, { cause, status: 400, kind: "auth" });
+  }
+  return new PbServiceError("No se pudo iniciar sesión. Intentá más tarde.", {
+    cause,
+    status,
+    kind: "unknown",
+  });
+}
+
+/**
+ * Maps a failed `players` create call to a friendly validation/rate-limit error.
+ *
+ * @param cause Original SDK/network error.
+ * @returns User-facing PbServiceError.
+ *
+ * @example
+ * ```ts
+ * mapCreateError({ status: 429 }).message // "Demasiados intentos..."
+ * ```
+ */
+function mapCreateError(cause: unknown): PbServiceError {
+  const status = errorStatus(cause);
+  if (status === 429) {
+    return new PbServiceError(ATTEMPTS_RATE_LIMIT_MESSAGE, { cause, status, kind: "rate-limit" });
+  }
+  if (isOffline(cause)) {
+    return new PbServiceError("No se pudo conectar con el servidor.", { cause, kind: "offline" });
+  }
+  if (status === 400) {
+    const message = validationCodes(cause).includes("validation_not_unique")
+      ? "Ese nombre ya está en uso. Probá con otro."
+      : "El nombre de usuario no es válido. Revisá el formato.";
+    return new PbServiceError(message, { cause, status, kind: "validation" });
+  }
+  return new PbServiceError("No se pudo crear el jugador. Intentá más tarde.", {
+    cause,
+    status,
+    kind: "unknown",
+  });
+}
+
+/**
+ * Silent sign-up/sign-in for the player. Validates the username locally,
+ * reuses locally stored credentials when the name matches (idempotent across
+ * reloads) and creates the player otherwise. Only `username`, `password` and
+ * `passwordConfirm` are sent (the backend discards email fields).
+ *
+ * @param rawName Player username (trimmed and validated locally).
+ * @param client Optional client override (tests).
+ * @returns The authenticated player record.
+ * @throws {PbServiceError} On invalid username, invalid credentials, rate limits or network errors.
+ *
+ * @example
+ * ```ts
+ * const player = await signUpOrIn("  Ariel  ")
  * ```
  */
 export async function signUpOrIn(
-  name: string,
+  rawName: string,
   client: PbClientLike = getPb(),
 ): Promise<{ id: string }> {
+  const username = rawName.trim();
+  const validationError = validateUsername(username);
+  if (validationError) {
+    throw new PbServiceError(validationError, { kind: "validation" });
+  }
+
   const stored = loadCredentials();
-  if (stored?.name === name && stored.password) {
+  if (stored?.name.trim() === username && stored.password) {
     try {
-      await client.collection("players").authWithPassword(name, stored.password);
+      await client.collection("players").authWithPassword(username, stored.password);
       return client.authStore.record as { id: string };
-    } catch {
-      // Stale local credentials: fall through and try a fresh sign-up.
+    } catch (cause) {
+      throw mapAuthError(cause);
     }
   }
 
-  const password = stored?.password || randomPassword();
+  const password = randomPassword();
   try {
     await client.collection("players").create({
-      username: name,
+      username,
       password,
       passwordConfirm: password,
     });
   } catch (cause) {
-    throw new PbServiceError(`Could not create player "${name}" (taken or offline)`, { cause });
+    throw mapCreateError(cause);
   }
-  await client.collection("players").authWithPassword(name, password);
-  saveCredentials({ name, password });
+  // Persist before auth so a rate-limited/transient auth failure can retry as login.
+  saveCredentials({ name: username, password });
+  try {
+    await client.collection("players").authWithPassword(username, password);
+  } catch (cause) {
+    throw mapAuthError(cause);
+  }
   return client.authStore.record as { id: string };
 }
 
 /**
  * Submits a finished run to the remote leaderboard (requires an
- * authenticated player).
+ * authenticated player). Validates score/wave locally before any network
+ * call; the payload carries no name because the server uses the player's
+ * username. HTTP 429 is reported clearly and never retried automatically.
  *
- * @param input Final name/score/wave.
+ * @param input Final score/wave.
  * @param client Optional client override (tests).
  * @returns The created `scores` record.
- * @throws {PbServiceError} When not authenticated or on network errors.
+ * @throws {PbServiceError} On invalid score, missing auth, rate limit or network errors.
  *
  * @example
  * ```ts
- * const record = await submitScore({ name: "Ariel", score: 470, wave: 3 })
+ * const record = await submitScore({ score: 470, wave: 3 })
  * ```
  */
 export async function submitScore(
   input: ScoreInput,
   client: PbClientLike = getPb(),
 ): Promise<ScoreRecord> {
+  const validationError = validateScoreInput(input);
+  if (validationError) {
+    throw new PbServiceError(validationError, { kind: "validation" });
+  }
   const playerId = client.authStore.record?.id;
-  if (!playerId) throw new PbServiceError("No authenticated player; call signUpOrIn first");
+  if (!playerId) {
+    throw new PbServiceError("No authenticated player; call signUpOrIn first", {
+      status: 401,
+      kind: "auth",
+    });
+  }
   try {
     const record = await client.collection("scores").create({
-      name: input.name,
       score: input.score,
       wave: input.wave,
       player: playerId,
     });
     return record as unknown as ScoreRecord;
   } catch (cause) {
-    throw new PbServiceError("Could not submit score", { cause });
+    const status = errorStatus(cause);
+    if (status === 429) {
+      throw new PbServiceError(SCORE_RATE_LIMIT_MESSAGE, {
+        cause,
+        status,
+        kind: "rate-limit",
+      });
+    }
+    if (status === 400) {
+      throw new PbServiceError("El servidor rechazó el puntaje: revisá que sea válido.", {
+        cause,
+        status,
+        kind: "validation",
+      });
+    }
+    if (isOffline(cause)) {
+      throw new PbServiceError("No se pudo enviar el puntaje: sin conexión.", {
+        cause,
+        kind: "offline",
+      });
+    }
+    throw new PbServiceError("No se pudo enviar el puntaje. Intentá más tarde.", {
+      cause,
+      status,
+      kind: "unknown",
+    });
   }
 }
 
 /**
- * Fetches the remote top scores.
+ * Fetches the remote top scores, breaking ties by `created` (newest first).
  *
  * @param limit Max entries (default 10).
  * @param client Optional client override (tests).
- * @returns Entries sorted by score descending.
+ * @returns Entries sorted by score descending, then created descending.
  * @throws {PbServiceError} On network errors.
  *
  * @example
@@ -239,10 +486,14 @@ export async function fetchTopScores(
   client: PbClientLike = getPb(),
 ): Promise<ScoreRecord[]> {
   try {
-    const list = await client.collection("scores").getList(1, limit, { sort: "-score" });
-    return list.items as unknown as ScoreRecord[];
+    const list = await client.collection("scores").getList(1, limit, { sort: "-score,-created" });
+    const items = [...(list.items as unknown as ScoreRecord[])];
+    items.sort(
+      (a, b) => b.score - a.score || String(b.created ?? "").localeCompare(String(a.created ?? "")),
+    );
+    return items;
   } catch (cause) {
-    throw new PbServiceError("Could not fetch leaderboard", { cause });
+    throw new PbServiceError("Could not fetch leaderboard", { cause, kind: "offline" });
   }
 }
 
@@ -297,7 +548,7 @@ export async function loadRun(client: PbClientLike = getPb()): Promise<SavedRunS
     return (record.payload as SavedRunState) ?? null;
   } catch (cause) {
     // PocketBase 404 = no saved run yet: not an error.
-    if ((cause as { status?: number })?.status === 404) return null;
+    if (errorStatus(cause) === 404) return null;
     throw new PbServiceError("Could not load run", { cause });
   }
 }

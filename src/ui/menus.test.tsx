@@ -4,6 +4,7 @@ import { GameOverMenu, PauseMenu, StartMenu } from "./menus";
 import { useGameStore } from "../stores/gameStore";
 import { useScoresStore } from "../stores/scoresStore";
 import { saveLocalRun } from "../services/savedRun";
+import { gameOverLine } from "../content/lore";
 
 describe("StartMenu", () => {
   it("shows the leaderboard panel (local source, empty state)", () => {
@@ -44,6 +45,30 @@ describe("StartMenu", () => {
   });
 });
 
+describe("Lore copy", () => {
+  it("StartMenu shows the shared short premise in a high-contrast paragraph", () => {
+    render(<StartMenu onOpenSettings={() => {}} />);
+    const premise = screen.getByTestId("start-premise");
+    expect(premise).toHaveTextContent("Sanguis roseus");
+    expect(premise).toHaveTextContent(/tierra/);
+    expect(premise).toHaveClass("text-zinc-100");
+  });
+
+  it("GameOverMenu shows a closing line that depends on the wave reached", () => {
+    useGameStore.setState({ phase: "gameOver", score: 100, wave: 1 });
+    const { unmount } = render(<GameOverMenu onOpenSettings={() => {}} />);
+    const first = screen.getByTestId("gameover-lore").textContent;
+    expect(first).toBe(gameOverLine(1));
+    unmount();
+
+    useGameStore.setState({ phase: "gameOver", score: 100, wave: 2 });
+    render(<GameOverMenu onOpenSettings={() => {}} />);
+    const second = screen.getByTestId("gameover-lore").textContent;
+    expect(second).toBe(gameOverLine(2));
+    expect(second).not.toBe(first);
+  });
+});
+
 describe("PauseMenu", () => {
   it("shows the app version", () => {
     render(<PauseMenu onOpenSettings={() => {}} />);
@@ -53,52 +78,100 @@ describe("PauseMenu", () => {
 
 describe("GameOverMenu", () => {
   beforeEach(() => {
+    localStorage.clear();
     useScoresStore.getState().clear();
-    useScoresStore.setState({ remoteStatus: "idle" });
+    useGameStore.setState({ phase: "gameOver" });
   });
 
-  it("shows the remote submission status", () => {
+  it("shows the remote submission status and remote error", () => {
     useGameStore.setState({ score: 700, wave: 5 });
     const { rerender } = render(<GameOverMenu onOpenSettings={() => {}} />);
     expect(screen.queryByTestId("remote-status")?.textContent).toBe("");
 
-    useScoresStore.setState({ remoteStatus: "failed" });
+    useScoresStore.setState({ remoteStatus: "failed", remoteError: null });
     rerender(<GameOverMenu onOpenSettings={() => {}} />);
     expect(screen.getByTestId("remote-status")).toHaveTextContent("Sin conexión");
 
-    useScoresStore.setState({ remoteStatus: "sent" });
+    useScoresStore.setState({
+      remoteStatus: "failed",
+      remoteError: "Esperá unos segundos antes de enviar otro puntaje.",
+    });
+    rerender(<GameOverMenu onOpenSettings={() => {}} />);
+    expect(screen.getByTestId("remote-status")).toHaveTextContent(
+      "Esperá unos segundos antes de enviar otro puntaje.",
+    );
+
+    useScoresStore.setState({ remoteStatus: "sent", remoteError: null });
     rerender(<GameOverMenu onOpenSettings={() => {}} />);
     expect(screen.getByTestId("remote-status")).toHaveTextContent("leaderboard global");
   });
 
-  it("submits remotely with the typed name when it is confirmed", () => {
+  it("submits remotely with the typed username when it is confirmed", () => {
     useGameStore.setState({ phase: "gameOver", score: 500, wave: 4 });
     useScoresStore.getState().addEntry({ score: 500, wave: 4 }); // App effect would do this
     render(<GameOverMenu onOpenSettings={() => {}} />);
-    fireEvent.input(screen.getByLabelText("Tu nombre para el leaderboard"), {
+    fireEvent.change(screen.getByLabelText("Tu nombre para el leaderboard"), {
       target: { value: "Ariel" },
     });
-    fireEvent.click(screen.getByRole("button", { name: "Guardar nombre" }));
+    fireEvent.click(screen.getByRole("button", { name: "Enviar score" }));
     expect(useScoresStore.getState().entries[0]?.name).toBe("Ariel");
     // Submission attempted (no backend configured in tests -> failed, not idle).
     expect(useScoresStore.getState().remoteStatus).toBe("failed");
   });
 
-  it("does not re-submit while sent or sending, but allows retry after failure", () => {
+  it("shows a local validation error and does not submit an invalid username", () => {
     useGameStore.setState({ phase: "gameOver", score: 500, wave: 4 });
     useScoresStore.getState().addEntry({ score: 500, wave: 4 });
     render(<GameOverMenu onOpenSettings={() => {}} />);
+    fireEvent.change(screen.getByLabelText("Tu nombre para el leaderboard"), {
+      target: { value: "Anónimo!" },
+    });
+    fireEvent.click(screen.getByRole("button", { name: "Enviar score" }));
+    expect(screen.getByTestId("username-error")).toHaveTextContent(/Usá solo letras/);
+    expect(useScoresStore.getState().entries[0]?.name).toBeUndefined();
+    expect(useScoresStore.getState().remoteStatus).toBe("idle");
+  });
+
+  it("locks the authenticated username as read-only and allows retrying after failure", () => {
+    useGameStore.setState({ phase: "gameOver", score: 500, wave: 4 });
+    useScoresStore.getState().addEntry({ score: 500, wave: 4 });
+    useScoresStore.setState({
+      remoteUsername: "Ariel",
+      remoteStatus: "failed",
+      remoteError: "Esperá unos segundos antes de enviar otro puntaje.",
+    });
+    render(<GameOverMenu onOpenSettings={() => {}} />);
+
+    expect(screen.queryByLabelText("Tu nombre para el leaderboard")).not.toBeInTheDocument();
+    expect(screen.getByTestId("authenticated-username")).toHaveTextContent("Ariel");
+    expect(screen.getByTestId("remote-status")).toHaveTextContent("Esperá unos segundos");
+    const retry = screen.getByRole("button", { name: "Reintentar envío" });
+    expect(retry).toBeEnabled();
+    fireEvent.click(retry);
+    expect(useScoresStore.getState().entries[0]?.name).toBe("Ariel");
+  });
+
+  it("does not re-submit while sent or sending, but allows retry after failure", () => {
+    useGameStore.setState({ phase: "gameOver", score: 500, wave: 4 });
+    useScoresStore.getState().addEntry({ score: 500, wave: 4 });
+    const { rerender } = render(<GameOverMenu onOpenSettings={() => {}} />);
     const nameInput = screen.getByLabelText("Tu nombre para el leaderboard");
-    const saveButton = screen.getByRole("button", { name: "Guardar nombre" });
+    fireEvent.change(nameInput, { target: { value: "Ariel" } });
 
     useScoresStore.setState({ remoteStatus: "sent" });
-    fireEvent.input(nameInput, { target: { value: "Ariel" } });
-    fireEvent.click(saveButton);
+    rerender(<GameOverMenu onOpenSettings={() => {}} />);
+    const sentButton = screen.getByRole("button", { name: "Enviar score" });
+    expect(sentButton).toBeDisabled();
+    expect(screen.getByLabelText("Tu nombre para el leaderboard")).toBeDisabled();
+    fireEvent.click(sentButton);
     expect(useScoresStore.getState().remoteStatus).toBe("sent"); // no duplicate
+    expect(useScoresStore.getState().entries[0]?.name).toBeUndefined();
 
-    useScoresStore.setState({ remoteStatus: "failed" });
-    fireEvent.click(saveButton);
+    useScoresStore.setState({ remoteStatus: "failed", remoteError: null });
+    rerender(<GameOverMenu onOpenSettings={() => {}} />);
+    fireEvent.click(screen.getByRole("button", { name: "Enviar score" }));
     expect(useScoresStore.getState().remoteStatus).toBe("failed"); // retried
+    expect(useScoresStore.getState().entries[0]?.name).toBe("Ariel");
   });
 
   it("flushes a pending submission when leaving via Reintentar", () => {
@@ -117,13 +190,13 @@ describe("GameOverMenu", () => {
     expect(container.textContent).toContain("Wave 5");
   });
 
-  it("saves an optional player name into the latest leaderboard entry", () => {
+  it("saves the confirmed username into the latest leaderboard entry", () => {
     useScoresStore.getState().addEntry({ score: 700, wave: 5 });
     render(<GameOverMenu onOpenSettings={() => {}} />);
     fireEvent.change(screen.getByLabelText(/Tu nombre para el leaderboard/), {
       target: { value: "Ariel" },
     });
-    fireEvent.click(screen.getByRole("button", { name: "Guardar nombre" }));
+    fireEvent.click(screen.getByRole("button", { name: "Enviar score" }));
     const named = useScoresStore.getState().entries.filter((e) => e.name === "Ariel");
     expect(named).toHaveLength(1);
     expect(named[0].score).toBe(700);

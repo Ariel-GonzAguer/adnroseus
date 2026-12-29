@@ -347,7 +347,8 @@ describe("textured walls", () => {
   });
 
   it("renders y-side faces darker than x-side faces at the same distance", () => {
-    // Same 1.5-unit distance: x-side wall ahead vs y-side wall (border).
+    // Same 1.5-unit distance to the wall: (6.5,4.5) facing +x hits the
+    // x-side interior cell, (2.5,2.5) facing -y hits the y-side border row.
     const side0 = makeScene({ "wall-reef": makeReefTex() });
     const side1 = makeScene({ "wall-reef": makeReefTex() });
     new RenderScene(side0.scene as never, side0.offscreen).drawWorld(
@@ -355,7 +356,7 @@ describe("textured walls", () => {
       [],
     );
     new RenderScene(side1.scene as never, side1.offscreen).drawWorld(
-      { pos: { x: 2.5, y: 1.5 }, dir: -Math.PI / 2 },
+      { pos: { x: 2.5, y: 2.5 }, dir: -Math.PI / 2 },
       [],
     );
     const bandBrightness = (ctx: CanvasRenderingContext2D) => {

@@ -11,6 +11,8 @@ import { version } from "../constants/version";
 import { useGameStore } from "../stores/gameStore";
 import { latestEntry, useScoresStore } from "../stores/scoresStore";
 import { peekSavedRun } from "../services/savedRun";
+import { loadCredentials, validateUsername } from "../services/pb";
+import { gameOverLine, premiseShort } from "../content/lore";
 
 /** Shared props of every menu dialog. */
 interface MenuProps {
@@ -81,8 +83,11 @@ export function StartMenu({ onOpenSettings }: MenuProps) {
       >
         adnroseus
       </p>
-      <p className="max-w-md text-center text-sm leading-relaxed text-bio-300/80">
-        El organismo abisal sanguis roseus muta al recibir daño. Detenelo.
+      <p
+        data-testid="start-premise"
+        className="max-w-md text-center text-sm leading-relaxed text-zinc-100"
+      >
+        {premiseShort}
       </p>
       <button type="button" className={menuButton} onClick={() => useGameStore.getState().start()}>
         Start
@@ -173,8 +178,29 @@ export function PauseMenu({ onOpenSettings }: MenuProps) {
 }
 
 /**
- * Game over overlay: final score/wave, optional name for the leaderboard and
- * retry / menu actions.
+ * Picks the initial username from stored credentials or the latest local
+ * entry, falling back to an empty string when the stored value is not a
+ * valid backend username (for example the legacy "Anónimo" default).
+ *
+ * @returns A valid username or an empty string.
+ *
+ * @example
+ * ```ts
+ * initialUsername() // "Ariel" or ""
+ * ```
+ */
+function initialUsername(): string {
+  const stored = loadCredentials();
+  if (stored && validateUsername(stored.name) === null) return stored.name.trim();
+  const latest = latestEntry(useScoresStore.getState().entries);
+  if (latest?.name && validateUsername(latest.name) === null) return latest.name.trim();
+  return "";
+}
+
+/**
+ * Game over overlay: final score/wave, username for the leaderboard and
+ * retry / menu actions. The displayed name is the authenticated username and
+ * becomes read-only while sending and after authentication.
  *
  * @example
  * ```tsx
@@ -185,17 +211,54 @@ export function GameOverMenu({ onOpenSettings }: MenuProps) {
   const score = useGameStore((s) => s.score);
   const wave = useGameStore((s) => s.wave);
   const remoteStatus = useScoresStore((s) => s.remoteStatus);
-  const { renameLatest } = useScoresStore();
+  const remoteError = useScoresStore((s) => s.remoteError);
+  const remoteUsername = useScoresStore((s) => s.remoteUsername);
+  const [name, setName] = useState(initialUsername);
+  const [localError, setLocalError] = useState<string | null>(null);
+
+  const authenticated = remoteUsername !== null;
+  const disabled = remoteStatus === "sending" || remoteStatus === "sent";
 
   /**
-   * Sends the pending score remotely (once), with the name of the local
-   * leaderboard entry so both boards always match.
+   * Validates the username locally and sends the score once; while sending or
+   * already sent the action is ignored to avoid duplicate rows.
+   *
+   * @param rawName Username typed by the player or already authenticated name.
+   *
+   * @example
+   * ```ts
+   * sendScore("Ariel") // validates, renames the local entry and submits remotely
+   * ```
+   */
+  function sendScore(rawName: string): void {
+    if (disabled) return;
+    const username = rawName.trim();
+    const validationError = validateUsername(username);
+    if (validationError) {
+      setLocalError(validationError);
+      return;
+    }
+    setLocalError(null);
+    const state = useScoresStore.getState();
+    if (state.remoteStatus === "sending" || state.remoteStatus === "sent") return;
+    state.renameLatest(username);
+    void state.submitRemote({ score, wave, username });
+  }
+
+  /**
+   * Sends the pending score remotely (once) when leaving the game-over screen.
+   * Invalid usernames stay local; the store records the validation failure.
    */
   const flushRemote = () => {
     const state = useScoresStore.getState();
     if (state.remoteStatus !== "idle") return;
-    void state.submitRemote({ score, wave, name: latestEntry(state.entries)?.name });
+    const username = (state.remoteUsername ?? name).trim();
+    if (validateUsername(username) === null) state.renameLatest(username);
+    void state.submitRemote({ score, wave, username });
   };
+
+  const submitLabel =
+    authenticated && remoteStatus === "failed" ? "Reintentar envío" : "Enviar score";
 
   return (
     <Dialog title="Game over" labelledBy="gameover-menu-title">
@@ -205,47 +268,64 @@ export function GameOverMenu({ onOpenSettings }: MenuProps) {
       <p className="text-zinc-100">
         Score <span className="font-bold">{score}</span> · Wave {wave}
       </p>
-      <p aria-live="polite" className="text-xs text-bio-300/70" data-testid="remote-status">
+      <p data-testid="gameover-lore" className="max-w-md text-center text-sm text-zinc-100">
+        {gameOverLine(wave)}
+      </p>
+      <p
+        aria-live="polite"
+        role={remoteStatus === "failed" ? "alert" : undefined}
+        className="text-xs text-bio-300/70"
+        data-testid="remote-status"
+      >
         {remoteStatus === "sent"
           ? "Score enviado al leaderboard global"
           : remoteStatus === "sending"
             ? "Enviando score…"
             : remoteStatus === "failed"
-              ? "Sin conexión: score guardado solo local"
+              ? (remoteError ?? "Sin conexión: score guardado solo local")
               : ""}
       </p>
       <form
-        className="flex gap-2"
+        className="flex flex-col items-center gap-2"
         onSubmit={(e) => {
           e.preventDefault();
-          const input = e.currentTarget.elements.namedItem(
-            "player-name",
-          ) as HTMLInputElement | null;
-          const name = input?.value.trim();
-          if (!name) return;
-          renameLatest(name);
-          // Block while sending or already sent (no duplicate rows); a failed
-          // submission can always be retried.
-          const status = useScoresStore.getState().remoteStatus;
-          if (status === "sending" || status === "sent") return;
-          void useScoresStore.getState().submitRemote({ score, wave, name });
+          sendScore(remoteUsername ?? name);
         }}
       >
-        <label htmlFor="player-name" className="sr-only">
-          Tu nombre para el leaderboard
-        </label>
-        <input
-          id="player-name"
-          name="player-name"
-          type="text"
-          maxLength={20}
-          placeholder="Tu nombre"
-          className="rounded-[12px_6px_14px_8px/8px_14px_6px_12px] border border-bio-500/40 bg-abyss-950 px-3 py-2 text-zinc-100 placeholder:text-bio-300/40 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-bio-300"
-        />
-        <button type="submit" className={secondaryButton}>
-          Guardar nombre
+        {authenticated ? (
+          <p className="text-sm text-zinc-100">
+            Jugador: <span data-testid="authenticated-username">{remoteUsername}</span>
+          </p>
+        ) : (
+          <>
+            <label htmlFor="player-name" className="sr-only">
+              Tu nombre para el leaderboard
+            </label>
+            <input
+              id="player-name"
+              name="player-name"
+              type="text"
+              maxLength={30}
+              value={name}
+              disabled={disabled}
+              onChange={(e) => {
+                setName(e.target.value);
+                setLocalError(null);
+              }}
+              placeholder="Tu nombre"
+              className="rounded-[12px_6px_14px_8px/8px_14px_6px_12px] border border-bio-500/40 bg-abyss-950 px-3 py-2 text-zinc-100 placeholder:text-bio-300/40 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-bio-300"
+            />
+          </>
+        )}
+        <button type="submit" className={secondaryButton} disabled={disabled}>
+          {submitLabel}
         </button>
       </form>
+      {localError && (
+        <p role="alert" data-testid="username-error" className="text-xs text-sanguis-300">
+          {localError}
+        </p>
+      )}
       <div className="flex flex-col gap-3">
         <button
           type="button"

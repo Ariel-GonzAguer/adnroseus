@@ -68,7 +68,8 @@ function makeFloorSand() {
       const v = (y / size) * TAU;
       // All terms use integer harmonics -> exactly periodic on both axes.
       const ripple =
-        Math.sin(u * 5 + Math.sin(v * 3) * 1.4) * 0.5 + Math.sin(v * 7 + Math.sin(u * 4) * 1.2) * 0.5;
+        Math.sin(u * 5 + Math.sin(v * 3) * 1.4) * 0.5 +
+        Math.sin(v * 7 + Math.sin(u * 4) * 1.2) * 0.5;
       const patch =
         Math.sin(u * 2 + 1.3) * Math.cos(v * 3 + 0.4) * 0.5 + Math.sin((u + v) * 4) * 0.25;
       const o = (y * size + x) * 4;
@@ -122,8 +123,7 @@ function makeCeilingWater() {
       const u = (x / size) * TAU;
       const v = (y / size) * TAU;
       // Caustic web: product of periodic waves, sharpened into bright ridges.
-      const web =
-        Math.sin(u * 3 + Math.sin(v * 2) * 1.1) * Math.sin(v * 4 + Math.sin(u * 3) * 0.9);
+      const web = Math.sin(u * 3 + Math.sin(v * 2) * 1.1) * Math.sin(v * 4 + Math.sin(u * 3) * 0.9);
       const ridge = Math.max(0, web) ** 1.6;
       const swell = Math.sin(u * 2 + 0.6) * Math.cos(v * 2 + 1.1) * 0.5;
       const o = (y * size + x) * 4;
@@ -214,7 +214,7 @@ function makeAnemone() {
   ctx.fill();
   const tentacles = 15;
   for (let i = 0; i < tentacles; i++) {
-    const a = -Math.PI / 2 + ((i / (tentacles - 1)) - 0.5) * 2.1;
+    const a = -Math.PI / 2 + (i / (tentacles - 1) - 0.5) * 2.1;
     const len = 62 + (i % 3) * 11;
     const steps = 28;
     for (let s = 0; s <= steps; s++) {

@@ -57,7 +57,8 @@ export function floorTexel(
 ): { tx: number; ty: number } {
   const wrap = (v: number) => {
     const cell = Math.floor(v * texSize) % texSize;
-    return cell < 0 ? cell + texSize : cell;
+    // `cell || 0` normalizes -0 (negative exact multiples) to +0.
+    return cell < 0 ? cell + texSize : cell || 0;
   };
   return { tx: wrap(worldX), ty: wrap(worldY) };
 }
@@ -128,7 +129,8 @@ export function fogMix(color: number, dist: number): number {
  * ```
  */
 export function causticPhase(time: number, x: number, y: number): number {
-  const ph = (((time % CAUSTIC_PERIOD_MS) + CAUSTIC_PERIOD_MS) % CAUSTIC_PERIOD_MS) / CAUSTIC_PERIOD_MS;
+  const ph =
+    (((time % CAUSTIC_PERIOD_MS) + CAUSTIC_PERIOD_MS) % CAUSTIC_PERIOD_MS) / CAUSTIC_PERIOD_MS;
   const a =
     Math.sin(TAU * ph + x * 0.37 + y * 1.13) + 0.5 * Math.sin(TAU * 2 * ph + x * 0.71 - y * 0.59);
   return a / 1.5;
@@ -246,12 +248,7 @@ export function snowParticles(
  * bubbles(1000, 320, 240, true) // []
  * ```
  */
-export function bubbles(
-  time: number,
-  w: number,
-  h: number,
-  reduceMotion: boolean,
-): Particle[] {
+export function bubbles(time: number, w: number, h: number, reduceMotion: boolean): Particle[] {
   if (reduceMotion) return [];
   const out: Particle[] = [];
   const spanY = h + 24;

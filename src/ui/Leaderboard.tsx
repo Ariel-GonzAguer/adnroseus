@@ -35,9 +35,14 @@ export function Leaderboard() {
   }, []);
 
   const source = remote ? "global" : offline ? "offline" : "local";
-  const rows: Array<{ name: string; score: number; wave: number }> =
+  const rows: Array<{ name: string; score: number; wave: number; created?: string }> =
     remote ??
-    localEntries.map((e) => ({ name: e.name ?? "Anónimo", score: e.score, wave: e.wave }));
+    localEntries.map((e) => ({
+      name: e.name ?? "Anónimo",
+      score: e.score,
+      wave: e.wave,
+      created: e.date,
+    }));
 
   return (
     <section aria-labelledby="leaderboard-title" id="leaderboard-panel" className="w-full max-w-sm">
@@ -57,7 +62,8 @@ export function Leaderboard() {
         <ol className="mt-2 flex flex-col gap-1">
           {rows.map((entry, i) => (
             <li
-              key={`${entry.name}-${entry.score}-${i}`}
+              key={`${entry.name}-${entry.score}-${entry.created ?? ""}-${i}`}
+              title={entry.created ? `UTC ${entry.created}` : undefined}
               className="flex justify-between text-sm text-zinc-100"
             >
               <span>

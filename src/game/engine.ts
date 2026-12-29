@@ -143,6 +143,11 @@ export const SPRITE_MANIFEST: Array<{ key: string; file: string }> = [
   { key: "sanguis-spiker", file: "sanguis-spiker.png" },
   { key: "red-cat", file: "red-cat.png" },
   { key: "wall-reef", file: "wall-reef.png" },
+  { key: "floor-sand", file: "floor-sand.png" },
+  { key: "ceiling-water", file: "ceiling-water.png" },
+  { key: "marine-snow", file: "marine-snow.png" },
+  { key: "kelp", file: "kelp.png" },
+  { key: "anemone", file: "anemone.png" },
 ];
 
 /**
@@ -374,6 +379,8 @@ export class GameScene extends Phaser.Scene {
     }
     this.worldRenderer.drawWorld(this.player, sprites, {
       textured: !useSettingsStore.getState().highContrast,
+      time: this.now,
+      reduceMotion: useSettingsStore.getState().reduceMotion,
     });
     this.worldRenderer.drawRadar(
       this.player,

@@ -1,13 +1,19 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import {
+  ATTEMPTS_RATE_LIMIT_MESSAGE,
+  INVALID_CREDENTIALS_MESSAGE,
   PbServiceError,
+  SCORE_RATE_LIMIT_MESSAGE,
   fetchTopScores,
   loadRun,
   loadCredentials,
   randomPassword,
+  saveCredentials,
   saveRun,
   signUpOrIn,
   submitScore,
+  validateScoreInput,
+  validateUsername,
   type PbClientLike,
 } from "./pb";
 
@@ -19,7 +25,7 @@ function fakeClient(overrides: {
     name: string,
     page: number,
     perPage: number,
-    options?: { sort?: string },
+    options?: { sort?: string; filter?: string },
   ) => Promise<{ items: Array<Record<string, unknown>> }>;
   getFirstListItem?: (name: string, filter: string) => Promise<Record<string, unknown>>;
   update?: (
@@ -48,8 +54,55 @@ function fakeClient(overrides: {
   };
 }
 
+/** Builds an SDK-like ClientResponseError shape. */
+function httpError(status: number, message = "backend error", data?: Record<string, unknown>) {
+  return Object.assign(new Error(message), { status, response: { data } });
+}
+
 beforeEach(() => {
   localStorage.clear();
+});
+
+describe("validateUsername", () => {
+  it.each(["Ariel", "Player_01", "Player_01 - x", "  ab  ", "x".repeat(30)])(
+    "accepts valid username %j",
+    (value) => {
+      expect(validateUsername(value)).toBeNull();
+    },
+  );
+
+  it.each([
+    ["", "Ingresá un nombre de jugador."],
+    ["   ", "Ingresá un nombre de jugador."],
+    [" A ", "El nombre debe tener entre 2 y 30 caracteres."],
+    ["x".repeat(31), "El nombre debe tener entre 2 y 30 caracteres."],
+    ["Anónimo", "Usá solo letras, números, espacios, _ o -."],
+    ["bad!", "Usá solo letras, números, espacios, _ o -."],
+  ])("rejects invalid username %j", (value, message) => {
+    expect(validateUsername(value)).toBe(message);
+  });
+});
+
+describe("validateScoreInput", () => {
+  it("accepts valid score/wave pairs including the boundaries", () => {
+    expect(validateScoreInput({ score: 470, wave: 3 })).toBeNull();
+    expect(validateScoreInput({ score: 0, wave: 0 })).toBeNull();
+    expect(validateScoreInput({ score: 2000, wave: 0 })).toBeNull();
+    expect(validateScoreInput({ score: 1_000_000, wave: 500 })).toBeNull();
+  });
+
+  it.each([
+    [{ score: 1.5, wave: 1 }, "números enteros"],
+    [{ score: 10, wave: 1.2 }, "números enteros"],
+    [{ score: -1, wave: 1 }, "no puede ser negativo"],
+    [{ score: 10, wave: -1 }, "no puede ser negativa"],
+    [{ score: 10, wave: 501 }, "no puede superar 500"],
+    [{ score: 1_000_001, wave: 500 }, "no puede superar 1000000"],
+    [{ score: 2001, wave: 0 }, "no es coherente"],
+    [{ score: 4001, wave: 1 }, "no es coherente"],
+  ])("rejects invalid input %j", (input, message) => {
+    expect(validateScoreInput(input)).toContain(message);
+  });
 });
 
 describe("randomPassword", () => {
@@ -61,7 +114,7 @@ describe("randomPassword", () => {
 });
 
 describe("signUpOrIn", () => {
-  it("creates the player and persists credentials on first call", async () => {
+  it("creates the player with trimmed username and no email fields, then persists credentials", async () => {
     const create = vi.fn().mockResolvedValue({ id: "player_1" });
     const auth = vi.fn().mockResolvedValue({ id: "player_1" });
     const client = fakeClient({
@@ -69,12 +122,21 @@ describe("signUpOrIn", () => {
       authWithPassword: (u, p) => auth(u, p),
     });
 
-    const player = await signUpOrIn("Ariel", client);
+    const player = await signUpOrIn("  Ariel  ", client);
 
     expect(player.id).toBe("player_1");
-    expect(create).toHaveBeenCalledWith(expect.objectContaining({ username: "Ariel" }));
+    expect(create).toHaveBeenCalledWith({
+      username: "Ariel",
+      password: expect.any(String),
+      passwordConfirm: expect.any(String),
+    });
+    const payload = create.mock.calls[0][0] as Record<string, unknown>;
+    expect(payload.password).toBe(payload.passwordConfirm);
+    expect(String(payload.password).length).toBeGreaterThanOrEqual(8);
+    expect(payload).not.toHaveProperty("email");
+    expect(payload).not.toHaveProperty("emailVisibility");
     expect(loadCredentials()?.name).toBe("Ariel");
-    expect(loadCredentials()?.password).toBeTruthy();
+    expect(loadCredentials()?.password).toBe(payload.password);
   });
 
   it("reuses stored credentials on a second call (no duplicate user)", async () => {
@@ -92,21 +154,97 @@ describe("signUpOrIn", () => {
     expect(auth).toHaveBeenCalledTimes(2);
   });
 
-  it("fails with PbServiceError when the name is taken by another profile", async () => {
-    const conflict = Object.assign(new Error("validation"), { status: 400 });
-    const client = fakeClient({ create: () => Promise.reject(conflict) });
+  it.each(["A", "Anónimo", "x".repeat(31), ""])(
+    "rejects invalid username %j locally without calling the backend",
+    async (badName) => {
+      const create = vi.fn();
+      const auth = vi.fn();
+      const client = fakeClient({ create, authWithPassword: auth });
 
-    await expect(signUpOrIn("Ariel", client)).rejects.toBeInstanceOf(PbServiceError);
+      await expect(signUpOrIn(badName, client)).rejects.toMatchObject({
+        name: "PbServiceError",
+        kind: "validation",
+      });
+      expect(create).not.toHaveBeenCalled();
+      expect(auth).not.toHaveBeenCalled();
+    },
+  );
+
+  it("maps auth 400 to a generic invalid-credentials error without trying to sign up", async () => {
+    saveCredentials({ name: "Ariel", password: "password123" });
+    const create = vi.fn();
+    const auth = vi.fn().mockRejectedValue(httpError(400, "Failed to authenticate."));
+    const client = fakeClient({ create, authWithPassword: auth });
+
+    await expect(signUpOrIn("Ariel", client)).rejects.toMatchObject({
+      name: "PbServiceError",
+      message: INVALID_CREDENTIALS_MESSAGE,
+      status: 400,
+      kind: "auth",
+    });
+    expect(auth).toHaveBeenCalledTimes(1);
+    expect(create).not.toHaveBeenCalled();
+  });
+
+  it("maps create 400 unique violation to a friendly validation message", async () => {
+    const auth = vi.fn();
+    const client = fakeClient({
+      create: () =>
+        Promise.reject(
+          httpError(400, "Failed to create record.", {
+            username: { code: "validation_not_unique", message: "Already exists." },
+          }),
+        ),
+      authWithPassword: auth,
+    });
+
+    await expect(signUpOrIn("Ariel", client)).rejects.toMatchObject({
+      kind: "validation",
+      status: 400,
+      message: "Ese nombre ya está en uso. Probá con otro.",
+    });
+    expect(auth).not.toHaveBeenCalled();
+  });
+
+  it("maps 429 on create to a clear rate-limit error without retrying", async () => {
+    const create = vi.fn().mockRejectedValue(httpError(429, "Too many requests"));
+    const auth = vi.fn();
+    const client = fakeClient({ create, authWithPassword: auth });
+
+    await expect(signUpOrIn("Ariel", client)).rejects.toMatchObject({
+      kind: "rate-limit",
+      status: 429,
+      message: ATTEMPTS_RATE_LIMIT_MESSAGE,
+    });
+    expect(create).toHaveBeenCalledTimes(1);
+    expect(auth).not.toHaveBeenCalled();
+  });
+
+  it("maps 429 on stored-credential login to rate-limit without creating a player", async () => {
+    saveCredentials({ name: "Ariel", password: "password123" });
+    const create = vi.fn();
+    const auth = vi.fn().mockRejectedValue(httpError(429, "Too many requests"));
+    const client = fakeClient({ create, authWithPassword: auth });
+
+    await expect(signUpOrIn("Ariel", client)).rejects.toMatchObject({
+      kind: "rate-limit",
+      status: 429,
+    });
+    expect(auth).toHaveBeenCalledTimes(1);
+    expect(create).not.toHaveBeenCalled();
   });
 
   it("propagates network errors as PbServiceError", async () => {
     const client = fakeClient({ create: () => Promise.reject(new Error("network down")) });
-    await expect(signUpOrIn("Ariel", client)).rejects.toBeInstanceOf(PbServiceError);
+    await expect(signUpOrIn("Ariel", client)).rejects.toMatchObject({
+      name: "PbServiceError",
+      kind: "offline",
+    });
   });
 });
 
 describe("submitScore", () => {
-  it("maps name/score/wave and the authenticated player id", async () => {
+  it("maps score/wave and the authenticated player id without sending name", async () => {
     let captured: Record<string, unknown> | null = null;
     const client = fakeClient({
       create: (_name, data) => {
@@ -114,29 +252,67 @@ describe("submitScore", () => {
         return Promise.resolve({ id: "rec_1", ...data });
       },
     });
-    const record = await submitScore({ name: "Ariel", score: 470, wave: 3 }, client);
-    expect(captured).toEqual({ name: "Ariel", score: 470, wave: 3, player: "player_1" });
+    const record = await submitScore({ score: 470, wave: 3 }, client);
+    expect(captured).toEqual({ score: 470, wave: 3, player: "player_1" });
+    expect(captured).not.toHaveProperty("name");
     expect(record.score).toBe(470);
+  });
+
+  it("validates score/wave locally before calling the backend", async () => {
+    const create = vi.fn();
+    const client = fakeClient({ create });
+
+    await expect(submitScore({ score: 9000, wave: 1 }, client)).rejects.toMatchObject({
+      name: "PbServiceError",
+      kind: "validation",
+    });
+    await expect(submitScore({ score: 1, wave: 501 }, client)).rejects.toMatchObject({
+      name: "PbServiceError",
+      kind: "validation",
+    });
+    expect(create).not.toHaveBeenCalled();
   });
 
   it("requires an authenticated player", async () => {
     const client = fakeClient({ record: null });
-    await expect(submitScore({ name: "A", score: 1, wave: 1 }, client)).rejects.toBeInstanceOf(
-      PbServiceError,
-    );
+    await expect(submitScore({ score: 1, wave: 1 }, client)).rejects.toBeInstanceOf(PbServiceError);
+  });
+
+  it("maps 429 to a clear message and does not retry automatically", async () => {
+    const create = vi.fn().mockRejectedValue(httpError(429, "Too many requests"));
+    const client = fakeClient({ create });
+
+    await expect(submitScore({ score: 1, wave: 1 }, client)).rejects.toMatchObject({
+      name: "PbServiceError",
+      status: 429,
+      kind: "rate-limit",
+      message: SCORE_RATE_LIMIT_MESSAGE,
+    });
+    expect(create).toHaveBeenCalledTimes(1);
+  });
+
+  it("maps 400 validation to a friendly message", async () => {
+    const client = fakeClient({
+      create: () => Promise.reject(httpError(400, "Failed to create record.")),
+    });
+    await expect(submitScore({ score: 1, wave: 1 }, client)).rejects.toMatchObject({
+      status: 400,
+      kind: "validation",
+    });
   });
 
   it("wraps network errors", async () => {
     const client = fakeClient({ create: () => Promise.reject(new Error("offline")) });
-    await expect(submitScore({ name: "A", score: 1, wave: 1 }, client)).rejects.toBeInstanceOf(
-      PbServiceError,
-    );
+    await expect(submitScore({ score: 1, wave: 1 }, client)).rejects.toMatchObject({
+      name: "PbServiceError",
+      kind: "offline",
+    });
   });
 });
 
 describe("fetchTopScores", () => {
-  it("requests the first page sorted by score desc with the limit", async () => {
-    let opts: { sort?: string } | undefined;
+  it("requests the first page sorted by score and created desc", async () => {
+    let opts: { sort?: string; filter?: string } | undefined;
     const client = fakeClient({
       getList: (name, page, perPage, options) => {
         opts = options;
@@ -154,8 +330,45 @@ describe("fetchTopScores", () => {
 
     const top = await fetchTopScores(2, client);
 
-    expect(opts?.sort).toBe("-score");
+    expect(opts?.sort).toBe("-score,-created");
     expect(top.map((t) => t.score)).toEqual([300, 100]);
+  });
+
+  it("breaks equal-score ties by created descending (newest first)", async () => {
+    const client = fakeClient({
+      getList: () =>
+        Promise.resolve({
+          items: [
+            {
+              id: "old",
+              name: "Old",
+              score: 200,
+              wave: 2,
+              player: "p",
+              created: "2026-01-01T00:00:00.000Z",
+            },
+            {
+              id: "new",
+              name: "New",
+              score: 200,
+              wave: 2,
+              player: "p",
+              created: "2026-03-01T00:00:00.000Z",
+            },
+            {
+              id: "best",
+              name: "Best",
+              score: 300,
+              wave: 3,
+              player: "p",
+              created: "2026-02-01T00:00:00.000Z",
+            },
+          ],
+        }),
+    });
+
+    const top = await fetchTopScores(3, client);
+    expect(top.map((t) => t.id)).toEqual(["best", "new", "old"]);
   });
 
   it("wraps network errors", async () => {
