@@ -14,9 +14,14 @@ import {
   CAT_HEAL_AMOUNT,
   CAT_PICKUP_RADIUS,
   CAT_SPAWN_INTERVAL,
+  LOG_PICKUP_RADIUS,
+  pickupSpots,
   randomWalkablePoint,
   shouldSpawnCat,
 } from "./pickup";
+import { CLIMATE_LOGS } from "../content/climateLogs";
+import { unreadLogs } from "../services/readLogs";
+import { useClimateStore } from "../stores/climateStore";
 import { externalInput } from "./touchInput";
 
 /** Player field of view. */
@@ -148,6 +153,7 @@ export const SPRITE_MANIFEST: Array<{ key: string; file: string }> = [
   { key: "marine-snow", file: "marine-snow.png" },
   { key: "kelp", file: "kelp.png" },
   { key: "anemone", file: "anemone.png" },
+  { key: "field-log", file: "field-log.png" },
 ];
 
 /**
@@ -173,6 +179,8 @@ export class GameScene extends Phaser.Scene {
   };
   /** Engine time (ms) of the last cat spawn attempt. */
   private lastCatSpawnAt = 0;
+  /** Climate field logs still to collect this run: id + world position. */
+  private climateLogs: Array<{ id: string; pos: { x: number; y: number } }> = [];
 
   constructor() {
     super("game");
@@ -211,13 +219,16 @@ export class GameScene extends Phaser.Scene {
     const store = useGameStore.getState();
     if (store.phase !== "playing") store.start();
     store.setWave(this.manager.wave);
+    this.spawnClimateLogs();
   }
 
   /** Phaser lifecycle: per-frame update. */
   update(time: number, delta: number): void {
     this.now = time;
     const store = useGameStore.getState();
-    if (store.phase !== "playing") {
+    // Reading a field log freezes gameplay: the world renders but does not
+    // advance (enemies, spawns and damage included).
+    if (store.phase !== "playing" || store.readingLog) {
       this.draw();
       return;
     }
@@ -227,8 +238,38 @@ export class GameScene extends Phaser.Scene {
     this.updateContactDamage();
     this.handleShooting(delta);
     this.updateCat();
+    this.updateClimateLogs();
     this.pushMutations();
     this.draw();
+  }
+
+  /**
+   * Places the unread climate field logs on distinct walkable cells (once
+   * per run; read logs never respawn). Pure placement logic lives in
+   * `pickupSpots`; this only wires engine state to the stores.
+   */
+  private spawnClimateLogs(): void {
+    this.climateLogs = [];
+    const unread = unreadLogs(CLIMATE_LOGS, useClimateStore.getState().readIds);
+    if (unread.length === 0) return; // everything read (or module empty): play on
+    const spots = pickupSpots(unread.length, this.map, Math.random);
+    this.climateLogs = unread
+      .map((log, i) => ({ id: log.id, pos: spots[i] ?? { x: -1, y: -1 } }))
+      .filter((entry) => entry.pos.x >= 0 && entry.pos.y >= 0);
+  }
+
+  /**
+   * Collects a field log on contact: marks it as read, opens its dialog and
+   * freezes the game until the player closes it. No points, no healing.
+   */
+  private updateClimateLogs(): void {
+    for (let i = this.climateLogs.length - 1; i >= 0; i--) {
+      const log = this.climateLogs[i];
+      if (distance(log.pos, this.player.pos) > LOG_PICKUP_RADIUS) continue;
+      this.climateLogs.splice(i, 1);
+      useClimateStore.getState().openLog(log.id);
+      useGameStore.getState().setReadingLog(true);
+    }
   }
 
   /**
@@ -375,6 +416,19 @@ export class GameScene extends Phaser.Scene {
         alpha: Math.min(1, 1.2 - dist / 12),
         size: 0.5,
         ...(this.textures.exists("red-cat") ? { tex: "red-cat" } : {}),
+      });
+    }
+    // Climate field logs: bioluminescent data pads floating on the floor.
+    for (const log of this.climateLogs) {
+      const dist = distance(log.pos, this.player.pos);
+      sprites.push({
+        angleOffset: angleOffset(this.player.dir, this.player.pos, log.pos),
+        dist,
+        color: 0x67e8f9,
+        alpha: Math.min(1, 1.2 - dist / 12),
+        size: 0.42,
+        anchor: "floor",
+        ...(this.textures.exists("field-log") ? { tex: "field-log" } : {}),
       });
     }
     this.worldRenderer.drawWorld(this.player, sprites, {

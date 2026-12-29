@@ -73,6 +73,8 @@ describe("Hud", () => {
       "aria-label",
       "Estrés oceánico: pH 8.1, anomalía térmica 0.0 grados Celsius",
     );
+    // Static AA token shared with the rest of the HUD: no animation classes.
+    expect(meter).toHaveClass("text-bio-300/70");
   });
 
   it("derives the meter from the wave: wave 10 saturates pH and anomaly", () => {

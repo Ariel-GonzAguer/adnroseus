@@ -17,6 +17,7 @@ const App = (await import("../App")).default;
 const { useGameStore } = await import("../stores/gameStore");
 const { useScoresStore } = await import("../stores/scoresStore");
 const { useSettingsStore } = await import("../stores/settingsStore");
+const { useClimateStore } = await import("../stores/climateStore");
 
 describe("App phase routing and accessibility", () => {
   beforeEach(() => {
@@ -50,6 +51,24 @@ describe("App phase routing and accessibility", () => {
 
     fireEvent(window, new window.KeyboardEvent("keydown", { key: "Escape" }));
     expect(useGameStore.getState().phase).toBe("playing");
+  });
+
+  it("closes an open field log with Escape without pausing the game", () => {
+    render(<App />);
+    useGameStore.setState({ phase: "playing" });
+    act(() => {
+      useGameStore.getState().setReadingLog(true);
+      useClimateStore.getState().openLog("vents");
+    });
+
+    expect(screen.getByTestId("climate-log-overlay")).toBeInTheDocument();
+
+    fireEvent(window, new window.KeyboardEvent("keydown", { key: "Escape" }));
+    expect(useClimateStore.getState().openLogId).toBeNull();
+    expect(useGameStore.getState().readingLog).toBe(false);
+    // The run is still going: Escape closed the log, it did not open pause.
+    expect(useGameStore.getState().phase).toBe("playing");
+    expect(screen.queryByText("Pausa")).not.toBeInTheDocument();
   });
 
   it("auto-saves the score to the leaderboard on game over", () => {

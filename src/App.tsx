@@ -9,9 +9,11 @@ import { GameOverMenu, PauseMenu, StartMenu } from "./ui/menus";
 import { SettingsMenu } from "./ui/SettingsMenu";
 import { TouchControls } from "./ui/TouchControls";
 import { VersionBanner } from "./ui/VersionBanner";
+import { ClimateLogDialog } from "./ui/ClimateLogDialog";
 import { useGameStore } from "./stores/gameStore";
 import { useScoresStore } from "./stores/scoresStore";
 import { useSettingsStore } from "./stores/settingsStore";
+import { useClimateStore } from "./stores/climateStore";
 import { clearLocalRun, snapshotRun } from "./services/savedRun";
 
 /**
@@ -31,12 +33,21 @@ function App() {
   const [settingsOpen, setSettingsOpen] = useState(false);
   const prevPhase = useRef(phase);
 
-  // Escape: pause while playing; close settings first, then resume from pause.
+  // Load the collected field-log progress once (per browser, localStorage).
+  useEffect(() => {
+    useClimateStore.getState().hydrate();
+  }, []);
+
+  // Escape: close the open field log, then settings, then pause/resume.
   useEffect(() => {
     function onKeyDown(e: KeyboardEvent) {
       if (e.key !== "Escape") return;
       const store = useGameStore.getState();
-      if (settingsOpen) {
+      const climate = useClimateStore.getState();
+      if (climate.openLogId !== null) {
+        climate.closeLog();
+        store.setReadingLog(false);
+      } else if (settingsOpen) {
         setSettingsOpen(false);
       } else if (store.phase === "playing") {
         store.pause();
@@ -84,6 +95,7 @@ function App() {
       {phase !== "menu" && <GameCanvas />}
       {phase === "playing" && <TouchControls />}
       {menus}
+      <ClimateLogDialog />
       {settingsOpen && <SettingsMenu onClose={closeSettings} />}
       <VersionBanner />
     </main>

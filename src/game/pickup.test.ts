@@ -70,7 +70,16 @@ describe("pickupSpots (climate field logs, REQ-049)", () => {
   });
 
   it("returns nothing when the map has no walkable cells or count is 0", () => {
-    expect(pickupSpots(4, [[1, 1], [1, 1]], Math.random)).toEqual([]);
+    expect(
+      pickupSpots(
+        4,
+        [
+          [1, 1],
+          [1, 1],
+        ],
+        Math.random,
+      ),
+    ).toEqual([]);
     expect(pickupSpots(0, buildLabMap(), Math.random)).toEqual([]);
   });
 });

@@ -13,6 +13,8 @@ import { latestEntry, useScoresStore } from "../stores/scoresStore";
 import { peekSavedRun } from "../services/savedRun";
 import { loadCredentials, validateUsername } from "../services/pb";
 import { gameOverLine, premiseShort } from "../content/lore";
+import { climateGameOverLine, climateHook } from "../content/climateCopy";
+import { ClimateLogsPanel } from "./ClimateLogDialog";
 
 /** Shared props of every menu dialog. */
 interface MenuProps {
@@ -84,6 +86,12 @@ export function StartMenu({ onOpenSettings }: MenuProps) {
         adnroseus
       </p>
       <p
+        data-testid="climate-hook"
+        className="max-w-md text-center text-sm font-bold text-zinc-100"
+      >
+        {climateHook}
+      </p>
+      <p
         data-testid="start-premise"
         className="max-w-md text-center text-sm leading-relaxed text-zinc-100"
       >
@@ -115,6 +123,7 @@ export function StartMenu({ onOpenSettings }: MenuProps) {
           Leaderboard
         </button>
       </div>
+      <ClimateLogsPanel />
       <p className="text-xs text-bio-300/60">
         WASD mover · mouse girar · Espacio disparar · Esc pausa
       </p>
@@ -165,6 +174,7 @@ export function PauseMenu({ onOpenSettings }: MenuProps) {
         <button type="button" className={secondaryButton} onClick={onOpenSettings}>
           Ajustes
         </button>
+        <ClimateLogsPanel />
         <button
           type="button"
           className={secondaryButton}
@@ -270,6 +280,9 @@ export function GameOverMenu({ onOpenSettings }: MenuProps) {
       </p>
       <p data-testid="gameover-lore" className="max-w-md text-center text-sm text-zinc-100">
         {gameOverLine(wave)}
+      </p>
+      <p data-testid="climate-gameover" className="max-w-md text-center text-xs text-bio-300/80">
+        {climateGameOverLine(wave)}
       </p>
       <p
         aria-live="polite"

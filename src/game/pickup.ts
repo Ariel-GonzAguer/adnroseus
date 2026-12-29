@@ -11,6 +11,8 @@ export const CAT_SPAWN_INTERVAL = 15;
 export const CAT_PICKUP_RADIUS = 0.6;
 /** Hit points restored when the cat is collected. */
 export const CAT_HEAL_AMOUNT = 30;
+/** Grid units: contact radius for collecting a climate field log. */
+export const LOG_PICKUP_RADIUS = 0.6;
 
 /**
  * Whether a new cat should spawn now.

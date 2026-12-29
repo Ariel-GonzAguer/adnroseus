@@ -2,147 +2,117 @@
 
 ## Metadata
 
-- Updated (UTC): 2026-12-29T21:35:00Z
+- Updated (UTC): 2026-12-29T22:45:00Z
 - Author: sdd-dl orquestador (OpenCode, GLM 5.3 Flash)
 - Project directory: C:\Users\arieg\OneDrive\Escritorio\Ariel\projects\2026-proyectos\experimental-y-otros\adn
-- Git branch / HEAD: main fe58ee9 (chore(release): 0.8.0; antes d75eff1 feat phase 10, 9724556 anti-abuso)
-- Status: COMPLETE
+- Git branch / HEAD: main 6f8b1a2 (feat climate, auto-commit intermedio); e8d5e11 (fix topes), fe58ee9 (release 0.8.0), d75eff1 (feat phase 10)
+- Status: IN_PROGRESS
 
 ## Original objective
 
-Phase 10 del roadmap SDD de adnroseus: romper el look Doom del raycaster
-(piso/techo con perspectiva, niebla submarina, cáusticas, nieve marina,
-burbujas, algas y anémonas en paredes) y cerrar el lore de sanguis roseus.
-Spec: `specs/2026-12-29-oceano-3d/`. En paralelo, Ariel pidió adaptar el
-front a las mitigaciones anti-abuso del backend PocketBase
-(api-adn.gatorojolab.com), hecho por un subagente y commiteado por Ariel en 9724556.
+Phase 11 del roadmap SDD de adnroseus (spec aprobada por Ariel:
+`specs/2026-12-29-cambio-climatico/`): medidor diegético de estrés oceánico
+por oleada, mutación acelerada por oleada, bitácoras de campo coleccionables
+con datos reales y fuentes, copy en landing/game over, todo accesible y
+offline. Antes: Phase 10 mergeada en 0.8.0 + fix de topes de scores
+(front `maxCoherentScore` y hook VPS).
 
 ## Current state
 
-- `specs/2026-12-29-oceano-3d/state.md`: `merged`. 34/34 TASKs,
-  8/8 VAL PASS con evidencia (validation.md), 0 bloqueantes,
-  trazabilidad limpia (trace.js sin issues). Fase commiteada:
-  d75eff1 (feat phase 10) + fe58ee9 (release 0.8.0), ambos aprobados
-  por Ariel.
-- Fix post-fase aprobado por Ariel ("subamos el tope, arreglo ya"):
-  topes de coherencia de scores subidos en el front
-  (`maxCoherentScore(wave)` = partida perfecta `50w² + 350w` + 20%,
-  `MAX_SCORE` 2.000.000) y en el hook de la VPS
-  (`/var/lib/pocketbase/adn/pb_hooks/adn_scores_guard.pb.js`,
-  unidad `pocketbase@adn.service`, backup en /tmp de la VPS).
-  Verificado por el agente VPS: 9000/wave1 rechazado, 73500/wave35
-  aceptado, datos de prueba borrados.
-- Validación corrida por el orquestador a pedido explícito de Ariel
-  ("haga ud el trabajo, sin subagentes") tras tres intentos fallidos con
-  sdd-dl-validator (dos por límite free, uno cancelado por fallos de
-  shell). Desviación registrada en validation.md (Validation log).
-- CHANGELOG.md: entrada [0.8.0] redactada, cursor en 9724556.
-- roadmap.md: Phase 10 marcada [x] completa.
-- Sin commitear: `src/game/render.ts` (optimización paintSurface:
-  SURFACE_ROWS=60 + escritura Uint32 empaquetada + cáusticas por bloque
-  8 px), specs de la fase (validation.md Results, state.md, plan.md
-  34/34, roadmap.md), CHANGELOG.md, handoff.md.
-- Phase 11 (`specs/2026-12-29-cambio-climatico/`) sigue `specifying`.
+- `specs/2026-12-29-cambio-climatico/state.md`: `implemented`. TASK-047..051
+  completos (19/19), 0 bloqueantes, trazabilidad limpia. Pendiente:
+  validación de VAL-055..059.
+- El mecanismo de auto-commits de Ariel hizo un snapshot intermedio (6f8b1a2)
+  con gran parte del trabajo; el resto de la tanda (App.tsx, diálogo de
+  bitácora, climateCopy, sw v6, field-log.png, engine, specs) sigue sin
+  commitear pero todo en verde.
+- Validación pendiente: Ariel todavía no definió si la corro yo (como
+  Phase 10, con la desviación registrada) o si probamos subagente.
 
 ## Decisions and constraints
 
-- Commits solo con aprobación explícita de Ariel; nunca push a main sin pedirlo.
-- Regla de rendimiento Phase 10: nada de `filter`, `shadowBlur`,
-  `getImageData`, `createLinearGradient` ni `Math.random` en el hot path;
-  320 columnas; <= 3 drawImage por columna; piso/techo <= h/2 draw calls.
-- Desvío TASK-043.1 registrado: nano banana falló (API key inválida); los 5
-  sprites son procedurales y deterministas (`scripts/generate-ocean-sprites.mjs`).
-- status.js interpreta "BLOCKING" como bloqueo pendiente: usar "bloqueante".
-  Además: separa los "Manual checks" con encabezado `###` (sin VAL-ID),
-  porque si van como `##` quedan dentro de la sección del último VAL y
-  descuentan el conteo de PASS.
-- trace.js acepta el nombre de la feature como argumento:
-  `node .../trace.js 2026-12-29-oceano-3d`.
-- PowerShell: `pnpm x 2>&1 | Select-Object` falla con NativeCommandError
-  cosmético; usar `pnpm x *> file.txt` y leer el archivo.
-- Para partida real: Chrome con
-  `--remote-debugging-port=9222 --user-data-dir=C:\Users\arieg\AppData\Local\Temp\opencode\chrome-sdd-profile`
-  y `pnpm exec vite` (dev en 5173 suele estar corriendo ya).
+- Commits solo con aprobación explícita; nunca push a main sin pedirlo.
+- En este repo hay auto-commits periódicos (79c763c, 9724556, e8d5e11,
+  6f8b1a2): revisar `git log` antes de preguntar por un commit.
+- Regla de rendimiento: sin `filter`/`shadowBlur`/`getImageData`/
+  `createLinearGradient`/`Math.random` en el render hot path; la bitácora va
+  por el path de sprites existente (<= 3 drawImage por columna).
+- status.js interpreta "BLOCKING" como bloqueo: usar "bloqueante"; separar
+  secciones "## Manual checks" con `###` sin VAL-ID.
+- `pnpm vitest ... 2>&1 | Select-String` imprime NativeCommandError cosmético:
+  usar `pnpm x *> file.txt` y leer el archivo.
+- Chrome de prueba: `--remote-debugging-port=9222 --user-data-dir=
+  C:\Users\arieg\AppData\Local\Temp\opencode\chrome-sdd-profile`; vite con
+  `--bypass-lock` si el lock quedó colgado.
 
 ## Changes made
 
-### Files
+### Files (Phase 11)
 
-- `src/game/render.ts`: `paintSurface` proyecta piso/techo por scanline en
-  buffer offscreen 320x60 (cap `SURFACE_ROWS`), direcciones por columna
-  pre-escaladas al tamaño del tile, cáusticas por bloques de 8 px con
-  descomposición exacta de `causticPhase`, escritura Uint32 empaquetada
-  con endianness detectada, un `drawImage` por superficie; niebla
-  cuantizada 16 pasos (último bucket = color de agua exacto); paredes con
-  variantes pre-iluminadas (LRU 48) + capa de crecimiento por variante
-  (cache 4) + props billboard kelp/anémona con `zBuffer`/`swayPhase`.
-- `src/game/atmosphere.ts` + `atmosphere.test.ts` (18): helpers puros
-  `floorTexel` (normaliza -0), `fogMix`, `fogStrength`, `causticPhase`,
-  `swayPhase`, `growthVariant`, `snowParticles` (MAX_SNOW 48),
-  `bubbles` (MAX_BUBBLES 12), FOG_WATER rgb(10,26,42), FOG_CUTOFF 9.
-- `src/game/raycaster.ts`: `mapX`/`mapY` en `RayHit`.
-- `src/game/engine.ts`: manifest con 5 sprites nuevos; `drawWorld` con
-  `time: this.now` y `reduceMotion` del store.
-- `src/game/render.test.ts`: premisa del test y-side corregida.
-- `src/game/render-ocean.test.ts` (nuevo, 21 tests): REQ-039..043 + REQ-046
-  (espía ctx: 0 getImageData/filter/shadowBlur/gradient, perColumn <= 3,
-  drawImage <= 320*3+2, fillRect <= 60).
-- `src/content/lore.ts` + `lore.test.ts` (7): premiseShort 214, premiseLong
-  874 en 3 actos, gameOverLines 4, gameOverLine(wave) determinista.
-- `src/ui/menus.tsx` + `menus.test.tsx`: premiseShort con text-zinc-100 en
-  StartMenu, gameOverLine(wave) en GameOverMenu.
-- `scripts/generate-ocean-sprites.mjs` + `public/sprites/{floor-sand,
-  ceiling-water,marine-snow,kelp,anemone}.png` (129 KB nuevos; total
-  public/sprites 437.8 KB).
-- `public/sw.js`: `adn-shell-v5` con los 5 sprites.
-- `specs/2026-12-29-oceano-3d/`: plan 34/34, validation Results 8/8 PASS +
-  Validation log, state `validated`.
-- `specs/constitution/roadmap.md`: Phase 10 [x].
-- `CHANGELOG.md`: entrada [0.8.0] - 2026-12-29, cursor 9724556.
-- Anti-abuso (commiteado por Ariel en 9724556): `src/services/pb.ts`,
-  `src/stores/scoresStore.ts`, `src/ui/Leaderboard.tsx`, `src/ui/menus.tsx`
-  (identidad/score), `pb.test.ts`, `scoresStore.test.ts`, `menus.test.tsx`.
+- `src/game/climate.ts` + `climate.test.ts`: `oceanStress(wave)` (pH 8.1→7.7,
+  anomalía 0→+2.0 °C, satura en oleada 10) y `stressMutations(wave)` (0 en
+  oleadas 1-2, +1 cada 2, tope 4), puros.
+- `src/game/organism.ts`: `applyStressMutations` y `spawnWave` aplica las
+  mutaciones extra re-derivando stats con vida llena; `damageOrganism`
+  intacto.
+- `src/ui/GameCanvas.tsx` + `hud.test.tsx`: medidor `hud-climate` (pH/°C +
+  aria-label) derivado de la wave y hint `hud-stress-hint` desde oleada 3.
+- `src/content/climateLogs.ts` + test: 4 bitácoras con datos reales y fuentes
+  (NOAA PMEL, IPCC SR15, IUCN, NOAA Ocean Exploration), bodies <= 220.
+- `src/game/pickup.ts` + test: `pickupSpots(count, map, random)` sin
+  reemplazo + `LOG_PICKUP_RADIUS`.
+- `src/services/readLogs.ts`: persistencia localStorage con degradación
+  silenciosa + `unreadLogs` puro.
+- `src/stores/climateStore.ts`: readIds/openLogId con hidratación.
+- `src/stores/gameStore.ts`: `readingLog` + `setReadingLog` (congela el
+  update del engine mientras se lee una bitácora).
+- `src/game/engine.ts`: coloca las bitácoras no leídas por partida
+  (una vez, `pickupSpots`), recogida al contacto, dibujado por el path de
+  sprites, `update` congela con `readingLog`, manifest con `field-log`.
+- `src/ui/ClimateLogDialog.tsx` + test: diálogo accesible (focus trap,
+  link de fuente, "Seguir") y `ClimateLogsPanel` (details con n/4) en
+  StartMenu y PauseMenu.
+- `src/App.tsx` + `App.test.tsx`: hidrata el store, Escape cierra la
+  bitácora sin pausar, render del overlay.
+- `src/content/climateCopy.ts` + test: gancho "El océano se calienta. Algo
+  despierta." y frase de game over por banda de estrés; lista negra de tono.
+- `src/ui/menus.tsx` + test: gancho en StartMenu, línea climática en
+  GameOverMenu, panel de bitácoras en ambos menús.
+- `scripts/generate-field-log.mjs` + `public/sprites/field-log.png` (64x64,
+  5.4 KB, procedural); `public/sw.js` en `adn-shell-v6`; test de manifest/SW
+  de Phase 10 actualizado a v6.
 
 ### Environment or external systems
 
-- Chrome DevTools MCP en 9222 con perfil temporal (ver arriba); vite dev en
-  5173 corriendo (PID de Ariel).
+- VPS pocketbase@adn: hook de scores con `maxCoherentScore` (Phase 10 fix).
+- Chrome DevTools MCP en 9222 + vite dev en 5173 (relanzados en la sesión).
 
 ## Verification
 
-| Check                                                                                                  | Result | Evidence                                                                                             |
-| ------------------------------------------------------------------------------------------------------ | ------ | ---------------------------------------------------------------------------------------------------- |
-| `pnpm vitest run`                                                                                      | PASS   | exit 0: 28 archivos, 294/294 tests (2026-12-29)                                                      |
-| `pnpm typecheck` / `lint` / `format` / `build`                                                         | PASS   | los 4 exit 0 (build: vite built in 1.93s)                                                            |
-| FPS en partida real (Chrome DevTools MCP, 1600x900, canvas 1536x730, 120 Hz, Wave 1, atmósfera activa) | PASS   | 5 muestras de 2 s: 120/102/120/120/112 fps, mediana 8.3 ms; antes de optimizar: 89-93                |
-| Screenshots                                                                                            | PASS   | menú con premiseShort; partida con techo de agua, piso de arena, niebla, kelp/anémonas, nieve marina |
-| `status.js`                                                                                            | PASS   | state validated, 34/34 tareas, 30/31 checks, 8/8 VAL PASS, 0 bloqueantes                             |
-| `trace.js 2026-12-29-oceano-3d`                                                                        | PASS   | matriz REQ→TASK→VAL completa, sin issues                                                             |
-| Validación de la feature                                                                               | PASS   | 8/8 VAL PASS con evidencia en validation.md; corrida por el orquestador (desviación registrada)      |
-| Tests del fix de topes                                                                                 | PASS   | pb/scoresStore/menus 76/76; typecheck/lint/format 0                                                 |
-| Hook VPS actualizado                                                                                   | PASS   | agente vps-windows: 9000/wave1 → 400, 73500/wave35 → 200; health 200; datos de prueba borrados        |
-| `node scripts/pb-validate.mjs`                                                                         | PARTIAL | 9/11: los 2 fallos son rate limits anti-abuso (players:create y auth 3/10min por IP), no regresiones |
+| Check | Result | Evidence |
+| --- | --- | --- |
+| `pnpm vitest run` | PASS | 342/342 en 32 archivos (+48: climate 9, pickup +4, engine +4, hud +5, App +1, menus +2, climateLogs 6, climateCopy 5, ClimateLogDialog 8, render-ocean +1) |
+| `pnpm typecheck` / `lint` / `format` / `build` | PASS | los 4 exit 0 (built in 1.06s) |
+| Partida real (Chrome DevTools MCP, localhost:5173) | PASS | HUD muestra "pH 8.1 · +0.0 °C" en Wave 1; landing con gancho "El océano se calienta. Algo despierta." y panel "Bitácoras (0/4)" con las 4 entradas "sin descubrir" |
+| `status.js` | PASS | state implemented, 19/19 tareas, 0 bloqueantes |
+| `trace.js 2026-12-29-cambio-climatico` | PASS | REQ-047..051 → TASK → VAL completos, sin issues |
+| Validación de la feature | NOT EXECUTED | VAL-055..059 pendientes (Ariel define quién corre la validación) |
 
 ## Next steps
 
-1. Commit del fix de topes (pendiente de aprobación de Ariel) y deploy:
-   `pnpm deploy:netlify` (lo corre Ariel) y verificar producción
-   (versión 0.8.0, sw `adn-shell-v5`, sprites nuevos en /sprites/).
-2. Tras la ventana de rate limit (10 min), re-correr
-   `node scripts/pb-validate.mjs` para el 11/11 de cortesía.
-3. Deuda no bloqueante: re-medir fps en una oleada avanzada y capturar el
-   game over con lore en partida real.
-4. Phase 11 (`specs/2026-12-29-cambio-climatico/`, `specifying`): completar
-   clarification gate y pedir aprobación de spec cuando Ariel quiera
-   arrancar.
+1. Validar VAL-055..059 (según lo que decida Ariel: orquestador con desviación
+   registrada, o subagente validator con modelo disponible).
+2. Changelog 0.9.0, aprobación de commit de cierre, roadmap marcado y merge.
+3. Deploy de Ariel (`pnpm deploy:netlify`) con 0.9.0 (sw v6 + field-log).
+4. Deuda Phase 10: re-medir fps en oleada avanzada; captura del game over.
 
 ## Risks and blockers
 
-- Ninguno bloqueante. La validación no fue independiente (subagentes sin
-  cupo); queda registrado y Ariel lo autorizó.
-- fps medidos en Wave 1 sin enemigos en pantalla: re-medir en oleada
-  avanzada antes del deploy.
-- Chrome DevTools MCP se reinició a mitad de sesión (los page ids cambian).
+- Ninguno bloqueante. El auto-commit 6f8b1a2 es un snapshot intermedio: el
+  estado bueno es el working tree actual (342/342).
+- Los spots de bitácoras usan `Math.random` del ENGINE (una vez por partida,
+  no en el render hot path): permitido igual que el gato.
+- Chrome DevTools MCP se reinició dos veces en la sesión (page ids cambian).
 
 ## Resume checklist
 
@@ -153,8 +123,9 @@ front a las mitigaciones anti-abuso del backend PocketBase
 
 ## References
 
-- `specs/2026-12-29-oceano-3d/` (requirements, plan, validation, state)
-- `specs/2026-12-29-cambio-climatico/` (Phase 11, specifying)
-- `specs/constitution/roadmap.md`, `CHANGELOG.md` (0.8.0)
-- `src/game/render.ts`, `src/game/atmosphere.ts`, `src/content/lore.ts`
-- `scripts/generate-ocean-sprites.mjs`, `public/sw.js`
+- `specs/2026-12-29-cambio-climatico/` (requirements, plan, validation, state)
+- `specs/2026-12-29-oceano-3d/` (Phase 10, merged)
+- `src/game/climate.ts`, `src/content/climateLogs.ts`, `src/content/climateCopy.ts`
+- `src/ui/ClimateLogDialog.tsx`, `src/stores/climateStore.ts`, `src/services/readLogs.ts`
+- `scripts/generate-field-log.mjs`, `public/sw.js` (adn-shell-v6)
+- `CHANGELOG.md` (0.8.0), `specs/constitution/roadmap.md` (Phase 11 abierta)

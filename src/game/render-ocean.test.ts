@@ -45,6 +45,7 @@ const reefImg = await loadImage("public/sprites/wall-reef.png");
 const kelpImg = await loadImage("public/sprites/kelp.png");
 const anemoneImg = await loadImage("public/sprites/anemone.png");
 const snowImg = await loadImage("public/sprites/marine-snow.png");
+const fieldLogImg = await loadImage("public/sprites/field-log.png");
 
 const OCEAN_TILES = {
   [FLOOR_TEX_KEY]: floorImg,
@@ -523,7 +524,9 @@ describe("REQ-043 sprite assets and pipeline", () => {
       expect(keys).toContain(key);
     }
     const sw = readFileSync("public/sw.js", "utf8");
-    expect(sw).toContain("adn-shell-v5");
+    // Cache bumped per phase: Phase 10 shipped v5, Phase 11 added field-log
+    // and shipped v6.
+    expect(sw).toContain("adn-shell-v6");
     for (const entry of SPRITE_MANIFEST) {
       expect(sw).toContain(`sprites/${entry.file}`);
     }
@@ -614,5 +617,61 @@ describe("REQ-046 render budget", () => {
     const expectedWallTop = 120 - ((240 / 36.5) * PROJECTION) / 2;
     expect(expectedWallTop).toBeLessThan(120);
     expect(FOV).toBeCloseTo(Math.PI / 3, 5);
+  });
+});
+
+describe("REQ-051 climate logs add no structural draw calls", () => {
+  it("renders a visible field log through the existing sprite path within the budget", () => {
+    const counts = { drawImage: 0, perColumn: new Map<number, number>() };
+    const spy = (ctx: CanvasRenderingContext2D): CanvasRenderingContext2D =>
+      new Proxy(ctx, {
+        get(target, prop) {
+          if (prop === "drawImage") {
+            return (...args: unknown[]) => {
+              counts.drawImage++;
+              const dx = Number(args[5] ?? 0);
+              const dw = Number(args[7] ?? 0);
+              if (dw <= 4) counts.perColumn.set(dx, (counts.perColumn.get(dx) ?? 0) + 1);
+              return (target.drawImage as (...a: unknown[]) => void)(...args);
+            };
+          }
+          const v = Reflect.get(target, prop, target);
+          return typeof v === "function" ? (v as (...a: unknown[]) => unknown).bind(target) : v;
+        },
+        set(target, prop, value) {
+          Reflect.set(target, prop, value, target);
+          return true;
+        },
+      });
+    const s = makeScene({ ...OCEAN_TILES, "field-log": fieldLogImg }, spy);
+    const renderer = new RenderScene(s.scene as never, s.offscreen, makeOpenMap(40));
+    renderer.drawWorld(openPlayer, [], { time: 0 }); // warm caches
+    counts.drawImage = 0;
+    counts.perColumn.clear();
+
+    // One field log straight ahead at distance 4, injected exactly like the
+    // engine does (floor anchor, bioluminescent data pad).
+    renderer.drawWorld(
+      openPlayer,
+      [
+        {
+          angleOffset: 0,
+          dist: 4,
+          color: 0x67e8f9,
+          alpha: 1,
+          size: 0.42,
+          anchor: "floor",
+          tex: "field-log",
+        },
+      ],
+      { time: 16 },
+    );
+
+    // The log goes through the existing per-column sprite path: walls + log
+    // stay <= 3 per column and the surface blits stay at 2 (nothing
+    // structural was added to drawWorld for the climate phase).
+    const maxPerColumn = Math.max(0, ...counts.perColumn.values());
+    expect(maxPerColumn).toBeLessThanOrEqual(3);
+    expect(counts.drawImage).toBeLessThanOrEqual(320 * 3 + 2 + 40);
   });
 });

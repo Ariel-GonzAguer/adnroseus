@@ -5,6 +5,7 @@ import { useGameStore } from "../stores/gameStore";
 import { useScoresStore } from "../stores/scoresStore";
 import { saveLocalRun } from "../services/savedRun";
 import { gameOverLine } from "../content/lore";
+import { climateGameOverLine } from "../content/climateCopy";
 
 describe("StartMenu", () => {
   it("shows the leaderboard panel (local source, empty state)", () => {
@@ -29,10 +30,11 @@ describe("StartMenu", () => {
   it("lists saved runs with position, name and score", () => {
     useScoresStore.getState().addEntry({ score: 500, wave: 4, name: "Ariel" });
     render(<StartMenu onOpenSettings={() => {}} />);
-    const list = screen.getByRole("list");
-    expect(list).toBeInTheDocument();
-    expect(list.textContent).toContain("1. Ariel");
-    expect(list.textContent).toContain("500 pts · wave 4");
+    // Scoped query: the climate-logs panel also renders a list.
+    const panel = document.getElementById("leaderboard-panel");
+    expect(panel).not.toBeNull();
+    expect(panel?.textContent).toContain("1. Ariel");
+    expect(panel?.textContent).toContain("500 pts · wave 4");
   });
 
   it("shows the app version and the Gato Rojo Lab credit with link", () => {
@@ -54,6 +56,13 @@ describe("Lore copy", () => {
     expect(premise).toHaveClass("text-zinc-100");
   });
 
+  it("StartMenu shows the climate hook with AA contrast (REQ-050)", () => {
+    render(<StartMenu onOpenSettings={() => {}} />);
+    const hook = screen.getByTestId("climate-hook");
+    expect(hook).toHaveTextContent("El océano se calienta. Algo despierta.");
+    expect(hook).toHaveClass("text-zinc-100");
+  });
+
   it("GameOverMenu shows a closing line that depends on the wave reached", () => {
     useGameStore.setState({ phase: "gameOver", score: 100, wave: 1 });
     const { unmount } = render(<GameOverMenu onOpenSettings={() => {}} />);
@@ -66,6 +75,20 @@ describe("Lore copy", () => {
     const second = screen.getByTestId("gameover-lore").textContent;
     expect(second).toBe(gameOverLine(2));
     expect(second).not.toBe(first);
+  });
+
+  it("GameOverMenu shows a climate context line that changes with the wave (REQ-050)", () => {
+    useGameStore.setState({ phase: "gameOver", score: 100, wave: 1 });
+    const { unmount } = render(<GameOverMenu onOpenSettings={() => {}} />);
+    const calm = screen.getByTestId("climate-gameover").textContent;
+    expect(calm).toBe(climateGameOverLine(1));
+    unmount();
+
+    useGameStore.setState({ phase: "gameOver", score: 100, wave: 12 });
+    render(<GameOverMenu onOpenSettings={() => {}} />);
+    const saturated = screen.getByTestId("climate-gameover").textContent;
+    expect(saturated).toBe(climateGameOverLine(12));
+    expect(saturated).not.toBe(calm);
   });
 });
 
