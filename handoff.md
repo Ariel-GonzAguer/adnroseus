@@ -2,30 +2,33 @@
 
 ## Metadata
 
-- Updated (UTC): 2026-12-29
+- Updated (UTC): 2026-12-28
 - Author: sdd-dl orquestador (OpenCode, GLM 5.3 Flash)
 - Project directory: C:\Users\arieg\OneDrive\Escritorio\Ariel\projects\2026-proyectos\experimental-y-otros\adn
-- Git branch / HEAD: main @ 3540c63 (feat phase 8: e9bf317, release: 3540c63)
+- Git branch / HEAD: main (Phase 9 commiteada: feat + release 0.7.0)
 - Status: COMPLETE
 
 ## Original objective
 
-Phase 8 del roadmap SDD de adnroseus: feedback de combate (color de
-organismos por daño, flash de daño del jugador), radar de proximidad, barra
-de vida sobre organismos, créditos Gato Rojo Lab + versión en la UI, y gato
-naranja de curación. Spec: `specs/2026-12-29-feedback-combate/`.
+Phase 9 del roadmap SDD de adnroseus: reemplazar las paredes planas del
+raycaster por texturas de vida marina (arrecife abisal), con pipeline nano
+banana, sin pérdida de rendimiento ni de accesibilidad. Spec:
+`specs/2026-12-28-paredes-vida-marina/`. (Phase 8 anterior, merged en 0.6.0
+
+- fix 2e21a80: feedback de combate, radar, créditos y gato de curación.)
 
 ## Current state
 
-- state.md: `merged`. Phase 8 cerrada: VAL-036..042 7/7 PASS (fixes H1-H3
-  re-verificados), suite 194/194, checks en 0, roadmap marcada [x],
-  changelog 0.6.0.
-- Commits en main: `e9bf317 feat: combat feedback, radar, life bars, cat heal
-  pickup (phase 8)` (código, assets, specs, changelog, version.ts 0.6.0) y
-  `3540c63 chore(release): 0.6.0` (package.json). Solo `.impeccable-shots/`
-  queda sin trackear.
-- Pendiente: manual check en partida real y deploy (lo corre Ariel con
-  `pnpm deploy:netlify`).
+- state.md: `merged`. Phase 9 cerrada: VAL-043..046 4/4 PASS (validator
+  independiente + fixes H1-H3 re-verificados), suite 207/207, checks en 0,
+  roadmap marcada [x], changelog 0.7.0.
+- FPS en partida real: 121 con textura vs 121 plano (monitor 120 Hz). Las
+  lecturas de ~50 fps tomadas en el menú de pausa corresponden a las
+  partículas del menú, no al juego: descartar como evidencia.
+- REQ-038 AC ajustado por change log con aprobación de Ariel: hasta 3
+  drawImage por columna, sombreado pre-horneado en cache (0 overlays).
+- Siguiente fase candidata: Phase 6 (intro cinematic, videos SandBase), ya
+  listada en el roadmap con items sin marcar.
 
 ## Decisions and constraints
 
@@ -47,30 +50,25 @@ naranja de curación. Spec: `specs/2026-12-29-feedback-combate/`.
 
 ## Changes made
 
-### Files
+### Files (Phase 9)
 
-- `src/game/combatFeedback.ts`: nuevo; `damageColor`, `damageFeedback`,
-  `radarPoint`, `lifeBarGeom` (puras, con tests).
-- `src/game/combatFeedback.test.ts`: nuevo, 13 tests.
-- `src/game/pickup.ts`: nuevo; spawn del gato (`shouldSpawnCat`,
-  `randomWalkablePoint`) + constantes; la curación vive en `store.heal`.
-- `src/game/pickup.test.ts`: nuevo, 4 tests.
-- `src/game/render.ts`: tint cache por etapas (source-atop), `drawRadar`,
-  `drawDamageFlash`, barra de vida solo para organismos,
-  `RADAR_RANGE = CHASE_RANGE`.
-- `src/game/engine.ts`: `lifeFrac` por organismo, `playerDamageAt`,
-  `updateCat` (spawn + heal al contacto), sprite del gato en `draw()`,
-  manifest con `red-cat`.
-- `src/ui/menus.tsx`: footer con crédito Gato Rojo Lab (link accesible) y
-  versión en StartMenu y PauseMenu.
-- `src/ui/menus.test.tsx`: 2 tests nuevos (crédito/link/versión).
-- `public/sprites/red-cat.png`: nuevo (256x256, chroma-key limpio).
-- `public/sw.js`: cache `adn-shell-v3` precachea el gato.
-- `scripts/process-red-cat.mjs`: nuevo, chroma-key reutilizable.
-- `specs/2026-12-29-feedback-combate/`: spec completa, state=validated.
-- `specs/constitution/roadmap.md`: Phase 8 agregada (sin marcar aún).
-- `CHANGELOG.md`: entrada [0.6.0].
-- `.impeccable-shots/red-cat-raw.jpg`, `red-cat-v2.jpg`: crudos del sprite.
+- `src/game/raycaster.ts`: `wallX` en `RayHit` (DDA, flip anti-mirror).
+- `src/game/render.ts`: helpers puros `wallTexX`/`wallSegments`/`wallShade`,
+  `PROJECTION` exportado, path texturizado por columna con repeat capped,
+  cache de variantes pre-oscurecidas del tile, NN en paredes, fallback plano
+  (vetas incluidas) para high-contrast o tile ausente.
+- `src/game/engine.ts`: `drawWorld(..., { textured: !highContrast })`,
+  manifest con `wall-reef`.
+- `src/game/render.test.ts` + `src/game/raycaster.test.ts`: tests de píxeles,
+  presupuesto con ctx espía, continuidad de bordes del tile, wallX.
+- `public/sprites/wall-reef.png`: nuevo (256x256, bordes cross-fadeados).
+- `scripts/process-wall-reef.mjs`: nuevo (resize + edge blending).
+- `public/sw.js`: cache `adn-shell-v4` precachea el tile.
+- `specs/2026-12-28-paredes-vida-marina/`: spec completa, state=merged.
+- `specs/constitution/roadmap.md`: Phase 9 marcada [x].
+- `CHANGELOG.md`: entrada [0.7.0].
+- `.impeccable-shots/wall-reef-raw.jpg`, `phase9-walls-*.png`: crudos y
+  capturas de verificación.
 
 ### Environment or external systems
 
@@ -78,29 +76,27 @@ naranja de curación. Spec: `specs/2026-12-29-feedback-combate/`.
 
 ## Verification
 
-| Check                                                | Result | Evidence                                                          |
-| ---------------------------------------------------- | ------ | ----------------------------------------------------------------- |
-| `pnpm test`                                          | PASS   | 194/194 en 25 archivos                                            |
-| `pnpm typecheck` / `lint` / `format:check` / `build` | PASS   | todos en 0                                                        |
-| Validator independiente                              | PASS   | 7/7 VAL PASS; fixes H1-H3 re-verificados PASS (ver validation.md) |
-| `node .../trace.js feedback-combate`                 | PASS   | sin issues                                                        |
-| `node .../status.js`                                 | PASS   | state validated, 0 blocking (7/8: falta manual in-game)           |
-| Chroma-key del gato (script)                         | PASS   | 256x256, 53093 px transparentes, 0 con RGB residual               |
+| Check                                                | Result | Evidence                                                         |
+| ---------------------------------------------------- | ------ | ---------------------------------------------------------------- |
+| `pnpm test`                                          | PASS   | 207/207 en 25 archivos                                           |
+| `pnpm typecheck` / `lint` / `format:check` / `build` | PASS   | todos en 0                                                       |
+| Validator independiente                              | PASS   | 4/4 VAL PASS tras fixes H1-H3 (ver validation.md)                |
+| `node .../trace.js`                                  | PASS   | sin issues                                                       |
+| FPS en partida real                                  | PASS   | 121 con textura vs 121 plano (p95 8.5 ms)                        |
+| Capturas DevTools                                    | PASS   | `.impeccable-shots/phase9-walls-2.png`, `phase9-walls-final.png` |
 
 ## Next steps
 
-1. Manual check en partida real: color por disparo, flash al recibir daño,
-   radar, barra de vida, gato cura (línea "Partida real" en validation.md).
-2. Deploy: `pnpm deploy:netlify` (Ariel) y verificar producción (versión
-   0.6.0, gato en /sprites/red-cat.png, sw.js v3).
-3. Phase 9: spec SDD de "paredes con vida marina" (paredes planas →
-   texturas orgánicas).
+1. Deploy: `pnpm deploy:netlify` (Ariel) y verificar producción (versión
+   0.7.0, tile en /sprites/wall-reef.png, sw.js v4).
+2. Phase 6 (siguiente del roadmap): intro cinematic con videos SandBase,
+   spec SDD propia.
 
 ## Risks and blockers
 
-- El feedback visual (color, flash, radar, barra, gato) no fue verificado
-  visualmente en partida real; la lógica está cubierta por tests de píxeles y
-  unitarios. Confirmar en el play session.
+- Ninguno bloqueante. El close-up con nearest-neighbor es muy pixelado por
+  diseño (consistente con el estilo); si Ariel prefiere suavizado en
+  cercanía, es un toggle de una línea (`imageSmoothingEnabled`).
 - CNAME viejo `adn` en Cloudflare (a `adnadn.netlify.app`): no eliminar hasta
   confirmar el dominio nuevo.
 
@@ -115,5 +111,6 @@ naranja de curación. Spec: `specs/2026-12-29-feedback-combate/`.
 
 - `specs/2026-12-29-feedback-combate/` (requirements, plan, validation, state)
 - `specs/constitution/roadmap.md`
-- `src/game/combatFeedback.ts`, `src/game/pickup.ts`, `src/game/render.ts`
-- `CHANGELOG.md` (0.6.0), `scripts/process-red-cat.mjs`
+- `specs/2026-12-28-paredes-vida-marina/` (requirements, plan, validation, state)
+- `src/game/raycaster.ts`, `src/game/render.ts`, `src/game/engine.ts`
+- `CHANGELOG.md` (0.7.0), `scripts/process-wall-reef.mjs`
