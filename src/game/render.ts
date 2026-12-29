@@ -2,14 +2,37 @@
  * Phaser scene that renders the 2.5D world (walls, floor, ceiling, sprites)
  * using the pure raycaster. Owns all Phaser objects; gameplay systems live in
  * `engine.ts` and call `drawWorld`.
+ *
+ * Abyssal ocean look (Phase 10):
+ * - floor and ceiling are projected per scanline into a repeating tile,
+ *   sampled into a cached ImageData buffer (no `getImageData`/`filter` in
+ *   the hot path) and blitted with a single `drawImage` each;
+ * - distance fog mixes walls, surfaces and sprites toward the water color
+ *   with per-channel absorption (red first);
+ * - atmosphere: depth gradient shading, animated caustics, marine snow and
+ *   bubbles, all pure functions of `(dir, time)` (frozen under reduce-motion);
+ * - walls get a per-cell growth layer (kelp/anemone precomposed into cached
+ *   variants) plus a few wall-attached billboards occluded by the z-buffer.
+ * The high-contrast / missing-asset path keeps the exact flat look.
  */
 import Phaser from "phaser";
 import { castRays } from "./raycaster";
 import { buildLabMap, type WorldMap } from "./map";
 import { FOV, type PlayerState } from "./engine";
-import { spriteHeight, spriteScreenX } from "./geometry";
+import { angleOffset, spriteHeight, spriteScreenX } from "./geometry";
 import { CHASE_RANGE } from "./organism";
 import { damageColor, lifeBarGeom, radarPoint } from "./combatFeedback";
+import {
+  FOG_CUTOFF,
+  FOG_WATER,
+  bubbles,
+  causticPhase,
+  fogStrength,
+  growthVariant,
+  snowParticles,
+  swayPhase,
+  type WallProp,
+} from "./atmosphere";
 
 /** Screen resolution of the raycast render (columns of wall slices). */
 export const RENDER_WIDTH = 320;
@@ -19,6 +42,16 @@ export const PROJECTION = 1.2;
 const CANVAS_KEY = "raycast-view";
 /** Texture key of the reef wall tile. */
 export const WALL_TEX_KEY = "wall-reef";
+/** Texture key of the abyssal floor tile. */
+export const FLOOR_TEX_KEY = "floor-sand";
+/** Texture key of the water-surface ceiling tile. */
+export const CEILING_TEX_KEY = "ceiling-water";
+/** Texture key of the kelp growth/prop sprite. */
+export const KELP_TEX_KEY = "kelp";
+/** Texture key of the anemone growth/prop sprite. */
+export const ANEMONE_TEX_KEY = "anemone";
+/** Number of per-cell wall growth variants. */
+export const GROWTH_VARIANTS = 4;
 /** Max vertical repeats of the wall tile on extremely close walls. */
 export const MAX_WALL_REPEATS = 3;
 /** Radar radius on screen (px). */
@@ -27,6 +60,45 @@ const RADAR_RADIUS = 55;
 const RADAR_RANGE = CHASE_RANGE;
 /** Quantized damage-tint stages per texture (0 = untouched, 10 = near death). */
 const TINT_STAGES = 10;
+/** Fog distance buckets used to pre-bake wall lighting variants. */
+const FOG_STEPS = 16;
+
+/** An image-like source with known dimensions (canvas or loaded texture). */
+type SpriteImage = CanvasImageSource & { width: number; height: number };
+
+/** Floor/ceiling tile pixels split by channel for fast scanline sampling. */
+interface TileData {
+  r: Uint8Array;
+  g: Uint8Array;
+  b: Uint8Array;
+  /** Tile edge in texels (square tile). */
+  size: number;
+  /** Wrap mask when the size is a power of two, 0 otherwise. */
+  mask: number;
+  powerOfTwo: boolean;
+}
+
+/** Offscreen buffer used to compose floor/ceiling scanlines before blitting. */
+interface SurfaceBuffer {
+  ctx: CanvasRenderingContext2D;
+  img: ImageData;
+}
+
+/** Kelp + anemone sprites used to compose wall growth and props. */
+interface GrowthSprites {
+  kelp: SpriteImage;
+  anemone: SpriteImage;
+}
+
+/** Options for {@link RenderScene.drawWorld}. */
+export interface DrawWorldOptions {
+  /** `false` forces the flat high-contrast path (no textures, fog, growth). */
+  textured?: boolean;
+  /** Scene time in ms (drives caustics, snow, bubbles and sway). */
+  time?: number;
+  /** Freezes time-driven effects (caustics, bubbles, sway) when true. */
+  reduceMotion?: boolean;
+}
 
 /**
  * Maps a wall hit coordinate (0..1) to a texture source x (texel column).
@@ -98,7 +170,7 @@ export function wallShade(dist: number, side: 0 | 1): number {
  *
  * @example
  * ```ts
- * spriteSlice(256, 100, 40, 96, 1) // => { srcX, srcW }
+ * spriteSlice(256, 100, 40, 140, 1) // => { srcX, srcW }
  * ```
  */
 export function spriteSlice(
@@ -125,6 +197,18 @@ export function spriteSlice(
   return { srcX, srcW };
 }
 
+/** Deterministic PRNG (mulberry32) used to compose growth variants once. */
+function mulberry32(seed: number): () => number {
+  let a = seed >>> 0;
+  return () => {
+    a = (a + 0x6d2b79f5) >>> 0;
+    let t = a;
+    t = Math.imul(t ^ (t >>> 15), t | 1);
+    t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+}
+
 /**
  * Draws walls/sky/floor per column and sprites with z-buffer occlusion.
  *
@@ -146,11 +230,22 @@ export class RenderScene {
   private ctx: CanvasRenderingContext2D | null = null;
   private g: Phaser.GameObjects.Graphics | null = null;
   /** Damage-tinted texture variants: cache key `${texKey}#${stage}`. */
-  private tintCache = new Map<string, CanvasImageSource & { width: number; height: number }>();
-  /** Pre-darkened wall tile variants keyed by quantized shade alpha. */
-  private shadeCache = new Map<number, CanvasImageSource & { width: number; height: number }>();
-  /** Quantized shade steps for the pre-darkened wall tile cache. */
-  private static readonly WALL_SHADE_STEPS = 16;
+  private tintCache = new Map<string, SpriteImage>();
+  /** Pre-lit wall tile variants keyed by size/variant/fog bucket/side (LRU-ish). */
+  private wallVariantCache = new Map<string, SpriteImage>();
+  /** Precomposed base+growth wall tiles, keyed by growth variant. */
+  private growthCache = new Map<number, SpriteImage>();
+  /** Floor/ceiling scanline buffers keyed by `cols x rows`. */
+  private surfaces = new Map<string, SurfaceBuffer>();
+  /** Extracted floor/ceiling tile pixels (null when the asset is missing). */
+  private floorTex: TileData | null = null;
+  private ceilTex: TileData | null = null;
+  /** Growth sprites when both kelp and anemone textures exist. */
+  private growth: GrowthSprites | null = null;
+  /** Wall-attached billboards derived once from the map. */
+  private props: WallProp[];
+  /** Max quantized wall lighting variants kept in memory. */
+  private static readonly WALL_VARIANT_CACHE_MAX = 48;
   /** Factory for offscreen canvases (injectable for tests). */
   private createOffscreen: (w: number, h: number) => CanvasRenderingContext2D | null;
 
@@ -158,6 +253,7 @@ export class RenderScene {
    * @param scene Phaser scene that owns the view texture/Graphics object.
    * @param createOffscreen Offscreen 2D-context factory; defaults to a DOM
    *   canvas. Tests inject an napi-canvas context.
+   * @param map World grid (defaults to the lab map; tests may pass a small one).
    */
   constructor(
     scene: Phaser.Scene,
@@ -167,10 +263,12 @@ export class RenderScene {
       c.height = h;
       return c.getContext("2d");
     },
+    map: WorldMap = buildLabMap(),
   ) {
     this.scene = scene;
     this.createOffscreen = createOffscreen;
-    this.map = buildLabMap();
+    this.map = map;
+    this.props = buildWallProps(map);
     this.w = scene.cameras.main.width;
     this.h = scene.cameras.main.height;
     if (scene.textures.exists(CANVAS_KEY)) scene.textures.remove(CANVAS_KEY);
@@ -183,6 +281,10 @@ export class RenderScene {
       this.g = scene.add.graphics();
       this.g.setDepth(0);
     }
+    // Tile pixel extraction happens once, outside the per-frame hot path.
+    this.floorTex = this.extractTile(FLOOR_TEX_KEY);
+    this.ceilTex = this.extractTile(CEILING_TEX_KEY);
+    this.growth = this.readGrowthSprites();
   }
 
   /**
@@ -191,13 +293,50 @@ export class RenderScene {
    * @param texKey Texture key to look up.
    * @returns Image source with dimensions, or null when unavailable.
    */
-  private sourceImage(
-    texKey: string,
-  ): (CanvasImageSource & { width: number; height: number }) | null {
+  private sourceImage(texKey: string): SpriteImage | null {
     if (!this.scene.textures.exists(texKey)) return null;
     const img = this.scene.textures.get(texKey).getSourceImage();
     if (typeof (img as { width?: unknown }).width !== "number") return null;
-    return img as CanvasImageSource & { width: number; height: number };
+    return img as SpriteImage;
+  }
+
+  /** Reads the kelp/anemone sprites when both are loaded. */
+  private readGrowthSprites(): GrowthSprites | null {
+    const kelp = this.sourceImage(KELP_TEX_KEY);
+    const anemone = this.sourceImage(ANEMONE_TEX_KEY);
+    if (!kelp || !anemone || !kelp.width || !anemone.width) return null;
+    return { kelp, anemone };
+  }
+
+  /**
+   * Copies a floor/ceiling tile into channel arrays once at setup, so the
+   * per-frame scanline loop only does integer array lookups.
+   *
+   * @param key Texture key of the tile.
+   * @returns Tile pixels, or null when the texture is missing.
+   */
+  private extractTile(key: string): TileData | null {
+    const base = this.sourceImage(key);
+    if (!base || !base.width || !base.height) return null;
+    const ctx = this.createOffscreen(base.width, base.height);
+    if (!ctx) return null;
+    ctx.drawImage(base, 0, 0, base.width, base.height);
+    const { data } = ctx.getImageData(0, 0, base.width, base.height);
+    const size = Math.min(base.width, base.height);
+    const r = new Uint8Array(size * size);
+    const g = new Uint8Array(size * size);
+    const b = new Uint8Array(size * size);
+    for (let y = 0; y < size; y++) {
+      for (let x = 0; x < size; x++) {
+        const o = (y * base.width + x) * 4;
+        const i = y * size + x;
+        r[i] = data[o];
+        g[i] = data[o + 1];
+        b[i] = data[o + 2];
+      }
+    }
+    const powerOfTwo = (size & (size - 1)) === 0;
+    return { r, g, b, size, mask: powerOfTwo ? size - 1 : 0, powerOfTwo };
   }
 
   /**
@@ -210,10 +349,7 @@ export class RenderScene {
    * @param lifeFrac Remaining life 0..1.
    * @returns The (possibly tinted) image source, or null when unavailable.
    */
-  private tintedTex(
-    texKey: string,
-    lifeFrac: number,
-  ): (CanvasImageSource & { width: number; height: number }) | null {
+  private tintedTex(texKey: string, lifeFrac: number): SpriteImage | null {
     if (!this.scene.textures.exists(texKey)) return null;
     const stage = lifeFrac >= 1 ? 0 : Math.max(1, Math.ceil((1 - lifeFrac) * TINT_STAGES));
     if (stage === 0) {
@@ -221,7 +357,7 @@ export class RenderScene {
     }
     const cacheKey = `${texKey}#${stage}`;
     const cached = this.tintCache.get(cacheKey);
-    if (cached) return cached as CanvasImageSource & { width: number; height: number };
+    if (cached) return cached;
     const base = this.sourceImage(texKey);
     if (!base || !base.width || !base.height) return base;
     const ctx = this.createOffscreen(base.width, base.height);
@@ -232,43 +368,257 @@ export class RenderScene {
     ctx.globalAlpha = 0.75;
     ctx.fillRect(0, 0, base.width, base.height);
     ctx.globalAlpha = 1;
-    this.tintCache.set(
-      cacheKey,
-      ctx.canvas as CanvasImageSource & { width: number; height: number },
-    );
-    return ctx.canvas as CanvasImageSource & { width: number; height: number };
+    ctx.globalCompositeOperation = "source-over";
+    this.tintCache.set(cacheKey, ctx.canvas as SpriteImage);
+    return ctx.canvas as SpriteImage;
   }
 
   /**
-   * Returns the pre-darkened wall tile for a distance/side pair, generating
-   * one cached variant per quantized shade step. Baking the shade into the
-   * texture removes the per-column overlay fillRect from the hot path.
+   * Returns the pre-lit wall tile for a distance/side/variant, generating
+   * one cached variant per fog bucket. The water tint is baked with
+   * `multiply` (channel absorption) + `lighter` (water contribution): no
+   * per-column overlay rect in the textured hot path.
    *
-   * @param tex Base reef tile.
+   * @param base Base reef tile.
    * @param dist Perpendicular distance to the wall.
    * @param side Hit side (0 = x-side, 1 = y-side).
-   * @returns The (possibly cached) darkened tile, or the base tile.
+   * @param variant Per-cell growth variant.
+   * @param growth Growth sprites, or null to skip the growth layer.
+   * @returns The (possibly cached) lit tile.
    */
-  private shadedWallTex(
-    tex: CanvasImageSource & { width: number; height: number },
+  private litWallTex(
+    base: SpriteImage,
     dist: number,
     side: 0 | 1,
-  ): CanvasImageSource & { width: number; height: number } {
-    const steps = RenderScene.WALL_SHADE_STEPS;
-    const dark = Math.round(wallShade(dist, side) * steps) / steps;
-    if (dark <= 0.01) return tex;
-    const cached = this.shadeCache.get(dark);
+    variant: number,
+    growth: GrowthSprites | null,
+  ): SpriteImage {
+    const step = Math.min(FOG_STEPS - 1, Math.floor((Math.min(dist, FOG_CUTOFF) / FOG_CUTOFF) * FOG_STEPS));
+    const qDist = ((step + 0.5) / FOG_STEPS) * FOG_CUTOFF;
+    const vTag = growth ? variant : -1;
+    const key = `${base.width}x${base.height}:${vTag}:${step}:${side}`;
+    const cached = this.wallVariantCache.get(key);
     if (cached) return cached;
-    const ctx = this.createOffscreen(tex.width, tex.height);
-    if (!ctx) return tex;
-    ctx.drawImage(tex, 0, 0);
-    ctx.fillStyle = "#000000";
-    ctx.globalAlpha = dark;
-    ctx.fillRect(0, 0, tex.width, tex.height);
-    ctx.globalAlpha = 1;
-    const canvas = ctx.canvas as CanvasImageSource & { width: number; height: number };
-    this.shadeCache.set(dark, canvas);
+    const source = growth ? this.growthTile(base, variant, growth) : base;
+    const ctx = this.createOffscreen(base.width, base.height);
+    if (!ctx) return source;
+    ctx.drawImage(source, 0, 0);
+    const [sr, sg, sb] = fogStrength(qDist);
+    const shade = 1 - wallShade(qDist, side);
+    ctx.globalCompositeOperation = "multiply";
+    ctx.fillStyle = `rgb(${Math.round(255 * (1 - sr) * shade)}, ${Math.round(255 * (1 - sg) * shade)}, ${Math.round(255 * (1 - sb) * shade)})`;
+    ctx.fillRect(0, 0, base.width, base.height);
+    ctx.globalCompositeOperation = "lighter";
+    ctx.fillStyle = `rgb(${Math.round(FOG_WATER.r * sr)}, ${Math.round(FOG_WATER.g * sg)}, ${Math.round(FOG_WATER.b * sb)})`;
+    ctx.fillRect(0, 0, base.width, base.height);
+    ctx.globalCompositeOperation = "source-over";
+    const canvas = ctx.canvas as SpriteImage;
+    this.rememberVariant(key, canvas);
     return canvas;
+  }
+
+  /** Stores a wall variant, evicting the oldest one past the cache cap. */
+  private rememberVariant(key: string, img: SpriteImage): void {
+    if (this.wallVariantCache.size >= RenderScene.WALL_VARIANT_CACHE_MAX) {
+      const oldest = this.wallVariantCache.keys().next().value;
+      if (oldest !== undefined) this.wallVariantCache.delete(oldest);
+    }
+    this.wallVariantCache.set(key, img);
+  }
+
+  /**
+   * Composes the base wall tile with a growth layer (kelp/anemone sprites at
+   * deterministic positions per variant). Generated once per variant.
+   *
+   * @param base Base reef tile.
+   * @param variant Growth variant index.
+   * @param growth Kelp + anemone images.
+   * @returns Composed tile, or the base tile when no offscreen ctx exists.
+   */
+  private growthTile(base: SpriteImage, variant: number, growth: GrowthSprites): SpriteImage {
+    const cached = this.growthCache.get(variant);
+    if (cached) return cached;
+    const ctx = this.createOffscreen(base.width, base.height);
+    if (!ctx) return base;
+    const w = base.width;
+    const h = base.height;
+    ctx.drawImage(base, 0, 0, w, h);
+    const rnd = mulberry32(variant * 7919 + 17);
+    const pieces = 3;
+    for (let i = 0; i < pieces; i++) {
+      const useKelp = rnd() < 0.5;
+      const img = useKelp ? growth.kelp : growth.anemone;
+      const dw = useKelp ? 54 + rnd() * 46 : 44 + rnd() * 44;
+      const dh = useKelp ? dw * 2 : dw;
+      const dx = rnd() * Math.max(1, w - dw);
+      const dy = useKelp ? h - dh + rnd() * 24 : rnd() * Math.max(1, h - dh);
+      ctx.globalAlpha = 0.88;
+      ctx.drawImage(img, dx, dy, dw, dh);
+    }
+    ctx.globalAlpha = 1;
+    const canvas = ctx.canvas as SpriteImage;
+    this.growthCache.set(variant, canvas);
+    return canvas;
+  }
+
+  /** Returns (creating if needed) the offscreen scanline buffer for a size. */
+  private surfaceFor(cols: number, rows: number): SurfaceBuffer | null {
+    const key = `${cols}x${rows}`;
+    const hit = this.surfaces.get(key);
+    if (hit) return hit;
+    const ctx = this.createOffscreen(cols, rows);
+    if (!ctx) return null;
+    const entry: SurfaceBuffer = { ctx, img: ctx.createImageData(cols, rows) };
+    this.surfaces.set(key, entry);
+    return entry;
+  }
+
+  /**
+   * Projects the floor or ceiling per scanline: each row maps to a constant
+   * world distance (`rowDistance = camZ / p`), so it samples a straight
+   * line of the repeating tile. Pixels are written into an offscreen
+   * ImageData buffer (fog and depth gradient included), uploaded once and
+   * blitted with a single `drawImage`. Only a handful of blended ops per
+   * pixel, no per-pixel canvas calls.
+   *
+   * @param kind Which surface to draw.
+   * @param player Current player position/angle.
+   * @param t Effective scene time in ms (0 under reduce-motion).
+   * @param horizon Integer row of the horizon (`floor(h / 2)`).
+   * @returns True when the surface was drawn (false when no tile/buffer).
+   */
+  private paintSurface(
+    kind: "floor" | "ceiling",
+    player: PlayerState,
+    t: number,
+    horizon: number,
+  ): boolean {
+    const ctx = this.ctx;
+    const tile = kind === "floor" ? this.floorTex : this.ceilTex;
+    if (!ctx || !tile) return false;
+    const w = this.w;
+    const h = this.h;
+    const cols = Math.min(RENDER_WIDTH, Math.floor(w));
+    const rows = kind === "floor" ? h - horizon : horizon;
+    if (cols <= 0 || rows <= 0) return false;
+    const surface = this.surfaceFor(cols, rows);
+    if (!surface) return false;
+    const buf = surface.img.data;
+    const camZ = (h * PROJECTION) / 2;
+    const a0 = player.dir - FOV / 2;
+    const a1 = player.dir + FOV / 2;
+    const rdx0 = Math.cos(a0);
+    const rdy0 = Math.sin(a0);
+    const rdx1 = Math.cos(a1);
+    const rdy1 = Math.sin(a1);
+    const size = tile.size;
+    const tr = tile.r;
+    const tg = tile.g;
+    const tb = tile.b;
+    const baseShade = kind === "floor" ? 0.95 : 0.78;
+    const causticAmp = kind === "floor" ? 0.07 : 0.14;
+    const causticRow = kind === "floor" ? 0 : 1;
+    const wr = FOG_WATER.r;
+    const wg = FOG_WATER.g;
+    const wb = FOG_WATER.b;
+    for (let row = 0; row < rows; row++) {
+      // Distance of this scanline: p = rows away from the horizon.
+      const p = kind === "floor" ? row + 0.5 : rows - row - 0.5;
+      const rowDist = camZ / p;
+      const [sr, sg, sb] = fogStrength(rowDist);
+      let o = row * cols * 4;
+      if (sr >= 1) {
+        // Fully fogged row: flat water color, skip tile sampling.
+        for (let c = 0; c < cols; c++) {
+          buf[o] = wr;
+          buf[o + 1] = wg;
+          buf[o + 2] = wb;
+          buf[o + 3] = 255;
+          o += 4;
+        }
+        continue;
+      }
+      // Depth gradient: lighter toward the top of the screen, darker below.
+      const grad = 1 - 0.3 * (row / rows);
+      const caustic = 1 + causticAmp * causticPhase(t, row, causticRow);
+      const shade = baseShade * grad * caustic;
+      const mR = Math.min(512, Math.round((1 - sr) * shade * 256));
+      const mG = Math.min(512, Math.round((1 - sg) * shade * 256));
+      const mB = Math.min(512, Math.round((1 - sb) * shade * 256));
+      const addR = Math.round(wr * sr);
+      const addG = Math.round(wg * sg);
+      const addB = Math.round(wb * sb);
+      const stepX = (rowDist * (rdx1 - rdx0) * size) / cols;
+      const stepY = (rowDist * (rdy1 - rdy0) * size) / cols;
+      let fx = (player.pos.x + rowDist * rdx0) * size;
+      let fy = (player.pos.y + rowDist * rdy0) * size;
+      if (tile.powerOfTwo) {
+        const mask = tile.mask;
+        for (let c = 0; c < cols; c++) {
+          const ti = ((Math.floor(fy) & mask) * size) + (Math.floor(fx) & mask);
+          buf[o] = ((tr[ti] * mR) >> 8) + addR;
+          buf[o + 1] = ((tg[ti] * mG) >> 8) + addG;
+          buf[o + 2] = ((tb[ti] * mB) >> 8) + addB;
+          buf[o + 3] = 255;
+          o += 4;
+          fx += stepX;
+          fy += stepY;
+        }
+      } else {
+        for (let c = 0; c < cols; c++) {
+          const tx = ((Math.floor(fx) % size) + size) % size;
+          const ty = ((Math.floor(fy) % size) + size) % size;
+          const ti = ty * size + tx;
+          buf[o] = ((tr[ti] * mR) >> 8) + addR;
+          buf[o + 1] = ((tg[ti] * mG) >> 8) + addG;
+          buf[o + 2] = ((tb[ti] * mB) >> 8) + addB;
+          buf[o + 3] = 255;
+          o += 4;
+          fx += stepX;
+          fy += stepY;
+        }
+      }
+    }
+    const sctx = surface.ctx;
+    sctx.putImageData(surface.img, 0, 0);
+    ctx.imageSmoothingEnabled = true;
+    ctx.drawImage(
+      sctx.canvas as CanvasImageSource,
+      0,
+      0,
+      cols,
+      rows,
+      0,
+      kind === "floor" ? horizon : 0,
+      w,
+      rows,
+    );
+    return true;
+  }
+
+  /** Builds this frame's wall-prop billboards (only the visible ones). */
+  private propSprites(player: PlayerState): SpriteDraw[] {
+    const out: SpriteDraw[] = [];
+    for (const p of this.props) {
+      const dx = p.x - player.pos.x;
+      const dy = p.y - player.pos.y;
+      const dist = Math.hypot(dx, dy);
+      if (dist > FOG_CUTOFF) continue;
+      const angle = angleOffset(player.dir, player.pos, p);
+      if (Math.abs(angle) > FOV / 2 + 0.15) continue;
+      out.push({
+        angleOffset: angle,
+        dist,
+        color: 0x67e8f9,
+        alpha: Math.max(0.15, Math.min(1, 1.15 - dist / FOG_CUTOFF)),
+        size: p.size,
+        tex: p.tex,
+        kind: "wallProp",
+        anchor: "floor",
+        coord: p.coord,
+      });
+    }
+    return out;
   }
 
   /**
@@ -276,24 +626,36 @@ export class RenderScene {
    *
    * @param player Current player position/angle.
    * @param sprites Sprites to project (angle offset, distance, color, size).
-   * @param opts `textured: false` forces flat walls (high-contrast mode);
-   *   defaults to textured when the reef tile is available.
+   * @param opts `textured: false` forces the flat high-contrast path; `time`
+   *   feeds the atmosphere; `reduceMotion` freezes it.
    */
-  drawWorld(player: PlayerState, sprites: SpriteDraw[], opts?: { textured?: boolean }): void {
+  drawWorld(player: PlayerState, sprites: SpriteDraw[], opts?: DrawWorldOptions): void {
     const w = this.w;
     const h = this.h;
     const cols = Math.min(RENDER_WIDTH, Math.floor(w));
     const hits = castRays(this.map, player.pos, player.dir, FOV, cols);
     this.zBuffer = hits.map((r) => r.distance);
+    const textured = opts?.textured !== false;
+    const reduceMotion = opts?.reduceMotion === true;
+    const t = reduceMotion ? 0 : (opts?.time ?? 0);
 
     const colWidth = w / cols;
-    // Sky (top half) and floor (bottom half): abyssal blues.
-    this.paint(0x04080f, 1, 0, 0, w, h / 2);
-    this.paint(0x0a1422, 1, 0, h / 2, w, h / 2);
+    const horizon = Math.floor(h / 2);
+
+    // Backdrop: textured floor/ceiling per scanline when tiles exist;
+    // otherwise the exact flat abyssal blues (high-contrast/fallback).
+    let floorDrawn = false;
+    let ceilDrawn = false;
+    if (textured && this.ctx) {
+      ceilDrawn = this.paintSurface("ceiling", player, t, horizon);
+      floorDrawn = this.paintSurface("floor", player, t, horizon);
+    }
+    if (!ceilDrawn) this.paint(0x04080f, 1, 0, 0, w, h / 2);
+    if (!floorDrawn) this.paint(0x0a1422, 1, 0, h / 2, w, h / 2);
 
     // Reef wall texture when available and allowed (flat under high-contrast
     // or when the tile is missing).
-    const wallTex = opts?.textured === false ? null : this.sourceImage(WALL_TEX_KEY);
+    const wallTex = textured ? this.sourceImage(WALL_TEX_KEY) : null;
     for (const hit of hits) {
       const lineH = Math.min(h * 4, (h / hit.distance) * PROJECTION);
       const y0 = (h - lineH) / 2;
@@ -306,14 +668,17 @@ export class RenderScene {
         const srcX = wallTexX(hit.wallX, wallTex.width);
         const segs = wallSegments(lineH, wallTex.height);
         const segH = lineH / segs;
-        const shaded = this.shadedWallTex(wallTex, hit.distance, hit.side);
+        const variant = this.growth
+          ? growthVariant(hit.mapX, hit.mapY, hit.side, GROWTH_VARIANTS)
+          : 0;
+        const lit = this.litWallTex(wallTex, hit.distance, hit.side, variant, this.growth);
         for (let i = 0; i < segs; i++) {
           this.ctx.drawImage(
-            shaded,
+            lit,
             srcX,
             0,
             1,
-            shaded.height,
+            lit.height,
             hit.column * colWidth,
             y0 + i * segH,
             colWidth + 0.5,
@@ -342,18 +707,32 @@ export class RenderScene {
       }
     }
 
-    // Sprites: far to near with z-buffer occlusion.
-    const sorted = [...sprites].sort((a, b) => b.dist - a.dist);
+    // Sprites: far to near with z-buffer occlusion. Wall-attached props are
+    // merged in the same sorted pass so they clip against walls and organisms.
+    const drawProps = textured && this.growth !== null && this.props.length > 0;
+    const allSprites: SpriteDraw[] = drawProps ? [...sprites, ...this.propSprites(player)] : sprites;
+    const sorted = [...allSprites].sort((a, b) => b.dist - a.dist);
     const colOf = (screenX: number) => Math.floor(screenX / colWidth);
     for (const s of sorted) {
-      const screenX = spriteScreenX(s.angleOffset, FOV, w);
+      let screenX = spriteScreenX(s.angleOffset, FOV, w);
       const lineH = spriteHeight(s.dist, h, s.size);
-      const y0 = (h - lineH) / 2;
-      const halfW = Math.max(1, lineH * 0.35);
+      const floorY = horizon + ((h / s.dist) * PROJECTION) / 2;
+      const y0 = s.anchor === "floor" ? floorY - lineH : (h - lineH) / 2;
+      if (s.kind === "wallProp") {
+        const amp = Math.max(1, lineH * 0.035);
+        screenX += swayPhase(s.coord ?? 0, t) * amp;
+      }
+      const isProp = s.kind === "wallProp";
+      const halfW = Math.max(1, lineH * (isProp ? 0.28 : 0.35));
       const startCol = Math.max(0, colOf(screenX - halfW));
       const endCol = Math.min(cols - 1, colOf(screenX + halfW));
       const lifeFrac = s.lifeFrac ?? 1;
       const tex = s.tex ? this.tintedTex(s.tex, lifeFrac) : null;
+      // Distance fog fades sprites out toward the water (textured path only).
+      const fogFade = textured
+        ? Math.max(0, 1 - Math.pow(Math.min(1, s.dist / FOG_CUTOFF), 0.8))
+        : 1;
+      const alpha = s.alpha * fogFade;
       for (let c = startCol; c <= endCol; c++) {
         const wallDist = this.zBuffer[c] ?? Number.POSITIVE_INFINITY;
         if (wallDist < s.dist) continue;
@@ -366,7 +745,7 @@ export class RenderScene {
             colWidth,
           );
           if (srcW > 0) {
-            this.ctx.globalAlpha = s.alpha;
+            this.ctx.globalAlpha = alpha;
             this.ctx.drawImage(
               tex,
               srcX,
@@ -382,11 +761,11 @@ export class RenderScene {
           }
         } else {
           // Procedural fallback: damage-tinted column + shading + bio eyes.
-          this.paint(damageColor(lifeFrac), s.alpha, c * colWidth, y0, colWidth + 0.5, lineH);
+          this.paint(damageColor(lifeFrac), alpha, c * colWidth, y0, colWidth + 0.5, lineH);
           this.paint(0x000000, 0.3, c * colWidth, y0 + lineH * 0.7, colWidth + 0.5, lineH * 0.3);
           this.paint(
             0x67e8f9,
-            s.alpha,
+            alpha,
             c * colWidth + colWidth * 0.2,
             y0 + lineH * 0.25,
             colWidth * 0.25,
@@ -394,9 +773,9 @@ export class RenderScene {
           );
         }
       }
-      // Floating life bar (organisms only, not pickups): hidden while the
-      // organism is fully occluded.
-      if (s.lifeFrac !== undefined) {
+      // Floating life bar (organisms only, not pickups/props): hidden while
+      // the organism is fully occluded.
+      if (s.lifeFrac !== undefined && !isProp) {
         const centerCol = Math.min(cols - 1, Math.max(0, colOf(screenX)));
         const centerWall = this.zBuffer[centerCol] ?? Number.POSITIVE_INFINITY;
         if (centerWall >= s.dist) {
@@ -404,6 +783,18 @@ export class RenderScene {
           this.paint(0x04080f, 0.7, bar.x, bar.y, bar.w, bar.h);
           this.paint(damageColor(lifeFrac), 0.9, bar.x, bar.y, bar.fillW, bar.h);
         }
+      }
+    }
+
+    // Ambient particles: marine snow (parallax by look direction) and
+    // occasional rising bubbles. At most MAX_SNOW + MAX_BUBBLES fillRects.
+    const atmosphereOn = textured && this.ctx !== null && (this.floorTex !== null || this.ceilTex !== null);
+    if (atmosphereOn) {
+      for (const p of snowParticles(player.dir, t, w, h, reduceMotion)) {
+        this.paint(0xcfeef7, p.alpha, p.x, p.y, p.width, p.height);
+      }
+      for (const p of bubbles(t, w, h, reduceMotion)) {
+        this.paint(0x9fdcf0, p.alpha, p.x, p.y, p.width, p.height);
       }
     }
     // Overlays (radar, flash, feedback) paint after this; the engine calls
@@ -520,7 +911,55 @@ export class RenderScene {
   }
 }
 
-/** A drawable world sprite (enemy, pickup, projectile). */
+/**
+ * Builds the deterministic list of wall-attached props (kelp/anemone
+ * billboards) from the map: every open wall face has a 1-in-3 chance, the
+ * kind and sway coordinate derive from the cell hash (no `Math.random`).
+ * Each prop sits slightly in front of its face so the wall it hangs on does
+ * not occlude it, while any closer wall still hides it via the z-buffer.
+ *
+ * @param map World grid (non-zero = wall).
+ * @returns Props in world grid units.
+ *
+ * @example
+ * ```ts
+ * buildWallProps(buildLabMap()).length // > 0, identical on every call
+ * ```
+ */
+export function buildWallProps(map: WorldMap): WallProp[] {
+  const props: WallProp[] = [];
+  const dirs: Array<[number, number, number]> = [
+    [1, 0, 0],
+    [-1, 0, 1],
+    [0, 1, 2],
+    [0, -1, 3],
+  ];
+  for (let my = 0; my < map.length; my++) {
+    const row = map[my];
+    for (let mx = 0; mx < row.length; mx++) {
+      if (row[mx] === 0) continue;
+      for (const [dx, dy, s] of dirs) {
+        const nr = map[my + dy];
+        if (!nr || nr[mx + dx] === undefined || nr[mx + dx] !== 0) continue;
+        let h = Math.imul(mx * 31 + 7, 374761393) ^ Math.imul(my * 17 + 3, 668265263) ^ Math.imul(s + 1, 2246822519);
+        h = Math.imul(h ^ (h >>> 13), 1274126177);
+        h = (h ^ (h >>> 16)) >>> 0;
+        if (h % 3 !== 0) continue;
+        const kind = (h >>> 5) % 2 === 0 ? "kelp" : "anemone";
+        props.push({
+          x: mx + 0.5 + dx * 0.5 - dx * 0.12,
+          y: my + 0.5 + dy * 0.5 - dy * 0.12,
+          tex: kind,
+          coord: mx * 1.31 + my * 2.17 + s * 0.73,
+          size: kind === "kelp" ? 1.05 : 0.5,
+        });
+      }
+    }
+  }
+  return props;
+}
+
+/** A drawable world sprite (enemy, pickup, projectile, wall prop). */
 export interface SpriteDraw {
   /** Angle between the player's look direction and the sprite (radians). */
   angleOffset: number;
@@ -536,4 +975,10 @@ export interface SpriteDraw {
   lifeFrac?: number;
   /** Optional texture key; when present (and loaded) renders as billboard. */
   tex?: string;
+  /** Wall-attached decorative billboard (kelp/anemone) vs regular sprite. */
+  kind?: "wallProp";
+  /** `"floor"` stands the billboard on the floor line instead of centering. */
+  anchor?: "floor";
+  /** Stable coordinate for the sway phase (wall props). */
+  coord?: number;
 }

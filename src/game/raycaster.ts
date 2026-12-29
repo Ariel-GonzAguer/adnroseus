@@ -17,6 +17,10 @@ export interface RayHit {
   value: number;
   /** Horizontal hit coordinate inside the wall face, 0..1 (for texturing). */
   wallX: number;
+  /** Column of the wall cell that was hit (for per-cell growth variants). */
+  mapX: number;
+  /** Row of the wall cell that was hit (for per-cell growth variants). */
+  mapY: number;
 }
 
 /**
@@ -57,7 +61,15 @@ export function castRays(
     let mapX = Math.floor(pos.x);
     let mapY = Math.floor(pos.y);
     if (map[mapY] === undefined || map[mapY][mapX] === undefined) {
-      hits.push({ column, distance: Number.POSITIVE_INFINITY, side: 0, value: 0, wallX: 0 });
+      hits.push({
+        column,
+        distance: Number.POSITIVE_INFINITY,
+        side: 0,
+        value: 0,
+        wallX: 0,
+        mapX: -1,
+        mapY: -1,
+      });
       continue;
     }
 
@@ -93,7 +105,15 @@ export function castRays(
     }
 
     if (!hit) {
-      hits.push({ column, distance: Number.POSITIVE_INFINITY, side: 0, value: 0, wallX: 0 });
+      hits.push({
+        column,
+        distance: Number.POSITIVE_INFINITY,
+        side: 0,
+        value: 0,
+        wallX: 0,
+        mapX: -1,
+        mapY: -1,
+      });
       continue;
     }
 
@@ -105,7 +125,7 @@ export function castRays(
     wallX -= Math.floor(wallX);
     if (side === 0 && rayDirX > 0) wallX = 1 - wallX;
     if (side === 1 && rayDirY < 0) wallX = 1 - wallX;
-    hits.push({ column, distance: Math.max(perpDist, 0.01), side, value, wallX });
+    hits.push({ column, distance: Math.max(perpDist, 0.01), side, value, wallX, mapX, mapY });
   }
   return hits;
 }

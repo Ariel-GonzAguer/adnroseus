@@ -67,3 +67,18 @@
 - [x] Spec SDD propia para las paredes: reemplazar las caras planas de roca por texturas de vida marina (corales, anémonas, mantas bioluminiscentes) manteniendo la legibilidad del raycaster.
 - [x] Sprites/tileables generados con nano banana y procesados al pipeline existente.
 - [x] Texturizado por distancia en el raycaster sin perder rendimiento (60 fps objetivo) ni accesibilidad (high-contrast mantiene paredes legibles).
+
+## Phase 10 — Océano 3D y lore
+
+- [ ] Spec SDD propia (`2026-12-29-oceano-3d`): romper el look Doom con profundidad oceánica real en el raycaster 2.5D.
+- [ ] Piso y techo texturizados con perspectiva (scanlines), niebla submarina con absorción por canal y rango de silueta.
+- [ ] Atmósfera: gradiente de agua por columna, cáusticas suaves, nieve marina y burbujas con paralaje.
+- [ ] Paredes de algas y animales en 3D: capa de crecimiento alpha por celda y billboards de kelp/anémonas adheridas con vaivén.
+- [ ] Lore: _sanguis roseus_ devora la vida marina y al mutar gana capacidad de pasar a tierra; el exterminio es defensa. Texto de premisa reutilizable por el video de la intro (Phase 6).
+
+## Phase 11 — Cambio climático en el juego
+
+- [ ] Spec SDD propia (`2026-12-29-cambio-climatico`): medidor diegético de estrés oceánico (pH, anomalía térmica) que sube por oleada.
+- [ ] El estrés climático acelera la mutación de los organismos (más mutaciones por oleada, con tope).
+- [ ] Bitácoras de campo coleccionables con datos reales y fuentes citadas (NOAA PMEL, IPCC SR15, etc.).
+- [ ] Copy narrativo en landing y game over; sin tono predicador ni culpar al jugador.
