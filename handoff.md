@@ -2,11 +2,11 @@
 
 ## Metadata
 
-- Updated (UTC): 2026-12-28T22:40:00Z (aprox.)
-- Author: sdd-dl (orquestador SDD) en OpenCode con GLM 5.3 Flash (River: `river/zai-org/GLM-5.3-Flash`; Infron free agotó el límite diario)
+- Updated (UTC): 2026-12-28T23:59:00Z (aprox.)
+- Author: sdd-dl (orquestador SDD) en OpenCode con GLM 5.3 Flash (River: `river/zai-org/GLM-5.3-Flash`)
 - Project directory: `C:\Users\arieg\OneDrive\Escritorio\Ariel\projects\2026-proyectos\experimental-y-otros\adn`
-- Git branch / HEAD: `main` @ docs de cierre de Phase 3 (ver abajo). Working tree limpio.
-- Status: COMPLETE (Phase 3 merged) / NEXT: Phase 4 (PocketBase en la VPS)
+- Git branch / HEAD: `main` @ docs de cierre de Phase 4 (ver abajo). Working tree limpio tras commits.
+- Status: COMPLETE (Phase 4 merged) / NEXT: Phase 5 (integración, QA y entrega en Netlify)
 
 ## Original objective
 
@@ -18,82 +18,112 @@ de partidas, con foco en accesibilidad, UX, responsivo y web.
 
 ## Current state
 
-- Fases 1, 2 y 3 mergeadas a `main` (releases 0.1.0, 0.2.0 y 0.3.0). CHANGELOG al día.
-- Phase 3 (`specs/2026-12-28-ui-accesibilidad-movil/`) en `state: merged`: 4/4 VAL PASS,
-  roadmap con Phase 3 [x], trazabilidad limpia.
-- Commits de Phase 3: `4727dc3` (feat: código + specs), `d3e4edf` (chore(release): 0.3.0),
+- Fases 1 a 4 mergeadas a `main` (releases 0.1.0, 0.2.0, 0.3.0 y 0.4.0). CHANGELOG al día.
+- Phase 4 (`specs/2026-12-28-backend-leaderboard/`) en `state: merged`: 4/4 VAL PASS,
+  roadmap con Phase 4 [x], trazabilidad limpia, 0 BLOCKING.
+- Commits de Phase 4: `9b943e1` (feat: código + specs), `af486dc` (chore(release): 0.4.0)
   y el commit docs de este handoff.
 - Working tree limpio tras el cierre.
 
 ## SDD state
 
-- Feature cerrada: `specs/2026-12-28-ui-accesibilidad-movil/` (Phase 3 del roadmap),
-  `state: merged` con aprobación de Ariel para commits y merge (2026-12-28).
-- Próxima feature: Phase 4 del roadmap (PocketBase en la VPS, leaderboard remoto + guardado).
+- Feature cerrada: `specs/2026-12-28-backend-leaderboard/` (Phase 4 del roadmap),
+  `state: merged` con aprobación de Ariel para commits, merge y corrección de constitución
+  (`@pocketbase/js` → `pocketbase` en `specs/constitution/tech-stack.md`), 2026-12-28.
+- Próxima feature: Phase 5 del roadmap (integración, QA y despliegue en Netlify).
 
-## Verified results (última corrida, 2026-12-28, working tree actual)
+## Verified results (última corrida, 2026-12-28)
 
 - `pnpm typecheck` → exit 0
 - `pnpm lint` (oxlint) → exit 0
-- `pnpm test` (vitest) → 16 archivos, 111/111 tests, exit 0
+- `pnpm test` (vitest) → 17 archivos, 140/140 tests, exit 0
 - `pnpm format:check` (oxfmt --check) → exit 0
 - `pnpm build` (tsc + vite) → exit 0
-- Auditoría manual VAL-019 (Chrome DevTools MCP, headless, dev server local): flujo completo
-  desktop (inicio → partida → Esc pausa → reanudar → game over 470/wave 3 → nombre →
-  leaderboard lo lista → menú) y móvil 360x800 touch (fire visible en a11y tree, joystick en
-  DOM y tree, crosshair centrado exacto 180,400, clase high-contrast en `<main>`, consola sin
-  errores). Evidencia completa en `specs/2026-12-28-ui-accesibilidad-movil/validation.md`.
+- QA HTTP contra la instancia real (`node scripts/pb-validate.mjs`): 11/11 PASS
+- Validación independiente: ronda 1 (2 PARTIAL corregidos) y ronda 2 PASS sin bloqueantes;
+  evidencia en `specs/2026-12-28-backend-leaderboard/validation.md`.
 
-## Decisions
+## Decisions (Phase 4)
 
-- Leaderboard LOCAL en Phase 3 (localStorage `adn-scores`, top 10); PocketBase lo reemplaza
-  en Phase 4 según el roadmap (assumption registrada en requirements.md, no bloqueante).
-- Sin dependencias nuevas: focus trap a mano (~40 líneas, `src/ui/FocusTrap.ts`), joystick
-  con Pointer Events sobre divs, detección táctil por `matchMedia("(pointer: coarse)")`.
-- Input táctil inyectado: `GameScene` lee `externalInput` (move + fire) de
-  `src/game/touchInput.ts`; el disparo táctil pasa por el mismo `shouldFire` que el teclado.
-- Settings→motor vía helpers puros `nextDir` y `shotFeedback` en `engine.ts` (testables sin
-  bootear Phaser; Phaser no bootea escenas en jsdom/vitest, lección de Phase 2).
-- Menús como overlays React con `role="dialog"` + `aria-modal`, nunca dentro de la escena.
+- SDK oficial de PocketBase: paquete `pocketbase` 0.29.0 (el tech-stack decía `@pocketbase/js`,
+  que no existe; corregido en clarifications y ahora también en la constitución).
+- Identidad sin cuentas visibles: sign-up silencioso, credenciales en localStorage
+  (`adn-pb-credentials`); run-id por jugador (`adn-run-id:<playerId>`).
+- Instancia dedicada `pocketbase@adn` en la VPS (patrón multi-app, systemd, puerto 8093):
+  `https://api-adn.gatorojolab.com`, TLS automático, backup diario, panel `/_/` solo por
+  túnel SSH (`superuserIPs` loopback). Colecciones: `players` (auth), `scores` (lectura
+  pública, creación solo del dueño autenticado), `runs` (ownership estricto; el list anónimo
+  se bloquea además con el hook `adn_runs_guard.pb.js`).
+- Rate limits: players:create 3/10min, players:auth 3/10min, *:auth 10/min, *:create 30/min,
+  batch 5/10s, /api/ 600/min.
+- CORS por allowlist en TODAS las instancias PB (adn, michicoins, estadobirra, glutencorp):
+  ADN acepta localhost/127.0.0.1:5173, `https://adnadn.netlify.app` y `https://adn.gatorojolab.com`.
+  Backups de la VPS en `/root/cors-backups-20261228-234322/`.
+- DNS: `adn.gatorojolab.com` CNAME → `adnadn.netlify.app` (DNS only, Netlify emite el cert).
+  `api-adn.gatorojolab.com` A → 68.168.30.189 (backend).
+- El envío del score al leaderboard global se dispara al confirmar el nombre en el game over
+  o al salir de esa pantalla (Reintentar/Menú), con guard anti-duplicado (bloquea `sending`/`sent`,
+  permite retry tras `failed`); el nombre enviado es el de la entrada local.
+- El leaderboard local (localStorage) sigue siendo la fuente offline; el remoto es fallback
+  en pantalla con nota "Sin conexión". Snapshot de partida: local siempre, remoto best-effort.
 
-## Files of Phase 3 (commiteados)
+## Files of Phase 4 (commiteados)
 
-- Nuevos: `src/ui/menus.tsx`, `src/ui/FocusTrap.ts`, `src/ui/Leaderboard.tsx`,
-  `src/ui/SettingsMenu.tsx`, `src/ui/TouchControls.tsx`, `src/game/touchInput.ts`,
-  `src/stores/scoresStore.ts` + tests de todos (`*.test.tsx`/`.ts`),
-  `specs/2026-12-28-ui-accesibilidad-movil/` (4 archivos del spec).
-- Modificados: `src/App.tsx` (routing por fase, Esc, autoguardado del score, clases a11y),
-  `src/game/engine.ts` (input táctil + sensibilidad + shotFeedback + helpers puros),
-  `src/game/engine.test.ts` (+5 tests de settings), `src/ui/GameCanvas.tsx` (safe-area,
-  hint condicional, crosshair centrado), `src/stores/settingsStore.ts` (default
-  `prefers-reduced-motion`), `src/index.css` (tokens high-contrast / reduce-motion),
-  `CHANGELOG.md` (0.3.0), `package.json` (version 0.3.0), `specs/constitution/roadmap.md`
-  (Phase 3 [x]).
+- Nuevos: `src/services/pb.ts`, `src/services/pb.test.ts`, `src/services/savedRun.ts`,
+  `scripts/pb-validate.mjs`, `.env.example`, `specs/2026-12-28-backend-leaderboard/` (spec).
+- Modificados: `src/stores/gameStore.ts` (`restore`), `src/stores/scoresStore.ts`
+  (`submitRemote`, `latestEntry`, persist selectivo), `src/ui/Leaderboard.tsx` (top remoto +
+  fallback), `src/ui/menus.tsx` (Continuar, estado de envío, guard), `src/App.tsx`
+  (snapshot/limpieza), `src/game/engine.ts` (`initialWave`), `src/game/organism.ts`
+  (`seekWave`), `src/test/setup.ts` (env determinista), `index.html` (meta sin Doom),
+  `src/game/raycaster.ts` (comentario), constitución (tech-stack corregido, roadmap Phase 4
+  [x] + Phase 6 intro cinematic), `handoff.md`.
+- Locales NO commiteados (en `.gitignore`): `.env` con `VITE_POCKETBASE_URL=https://api-adn.gatorojolab.com`
+  (creado por Ariel a mano; la política del entorno bloquea escribirlo por tool).
 
 ## Pending / next steps
 
-1. Phase 4: PocketBase en la VPS (agente `vps-windows`), leaderboard remoto que reemplace
-   el localStorage y guardado de partidas. Empezar con `/sdd-dl-feature-spec`.
-2. Residuales documentados (no bloqueantes, candidatos a mejoras): test de activación por
-   teclado de Start (Enter/Espacio nativo), test de restauración de foco del focus trap,
-   fps ≥30 sin medir en navegador real (QA final en Phase 5).
+1. Phase 5 (integración, QA y entrega): loop completo sin errores de consola, QA de
+   rendimiento y accesibilidad final, y despliegue Netlify. Pendiente del lado de Ariel:
+   agregar `adn.gatorojolab.com` como custom domain en el sitio Netlify (el DNS ya está
+   apuntado); después, verificación final de cert.
+2. Phase 6 (nueva, ya en el roadmap): intro cinematic con guion del origen y la mutación,
+   videos con SandBase (máx. 3 clips de hasta 15 s), reproducción con opción de saltar y
+   respeto de "reducir movimiento". Spec SDD propia.
+3. Residuales menores documentados por el validator (no bloqueantes): credenciales single-profile
+   (cambiar de nombre pisa la password local del anterior), oráculo de enumeración en el alta
+   (400 vs 200 en username duplicado, aceptado), score/wave escribibles por el cliente
+   (anti-cheat server-side sería el siguiente paso si se quiere top honesto).
 
-## Commits de Phase 3
+## Commits de Phase 4
 
-- `4727dc3` feat: phase 3 menus, touch controls and accessibility settings
-- `d3e4edf` chore(release): 0.3.0
-- docs: handoff + roadmap Phase 3 [x] (este commit)
+- `9b943e1` feat: phase 4 pocketbase leaderboard and saved runs
+- `af486dc` chore(release): 0.4.0
+- docs: handoff + roadmap Phase 4 [x] (este commit)
 
 ## Gotchas (leídos del proyecto, vigentes)
 
 - Los writes largos de archivos salen con texto corrupto: escribir en partes cortas y
-  verificar con `grep` después (hubo 2 corrupciones en esta fase: `一场`, `attention`).
+  verificar con `grep` después (en Phase 4 hubo 4 corrupciones: `一场`, `attention`, ` schwund`, `icol`).
 - PowerShell: usar redirección a archivo de log (`> "$env:TEMP\log" 2>&1`) en vez de pipes.
-- Editar md a mano rompe `oxfmt --check`: correr `pnpm oxfmt <archivo>` tras editar.
+- Editar md a mano rompe `oxfmt --check`: correr `pnpm oxfmt <archivo>` tras editar; oxfmt
+  además convierte em dashes de encabezados md a guión ASCII.
+- Tablas md de validation.md: oxfmt + edits parciales pueden dejar celdas extra (`|     |`);
+  `status.js` cuenta las celdas y deja de ver la evidencia. Verificar con
+  `node -e "...split('|').length"`.
+- `trace.js` espera solo el nombre del directorio (`node trace.js 2026-12-28-backend-leaderboard`);
+  si se pasa `specs/<dir>` el script duplica el prefijo y lee una ruta inexistente. Sin
+  argumento toma alfabéticamente el primer feature (puede no ser el activo).
 - Git en Windows emite warnings LF→CRLF al hacer add (inofensivos).
-- Phaser no bootea escenas en jsdom/vitest: extraer gates/helpers puros es el camino.
+- Phaser no bootea escenas en jsdom/vitest: extraer gates/helpers puros es el camino
+  (patrón `nextDir`/`shotFeedback`/`initialWave`; import dinámico de engine DESPUÉS de
+  preparar el canvas global en engine.test.ts).
+- `.env` está bloqueado por política del entorno (lectura y escritura); pedirle a Ariel
+  que lo cree a mano.
 - `status.js` da falso positivo BLOCKING si la línea de Clarifications en requirements.md
   no contiene la palabra "resuelto".
-- Chrome DevTools MCP necesita Chrome con `--remote-debugging-port=9222` (se lanzó headless
-  con `--user-data-dir=$env:TEMP\chrome-audit`; cerrar la página al terminar).
-- Infron free agotó su límite diario; usar River para subagentes.
+- Chrome DevTools MCP necesita Chrome con `--remote-debugging-port=9222` (headless con
+  `--user-data-dir` temporal; cerrar la página al terminar).
+- Subagentes con River (`river/zai-org/GLM-5.3-Flash`); Infron free agotó su límite diario.
+- El agente `vps-windows` opera DNS de Cloudflare y pide permiso por cada tool sensible;
+  anunciar parámetros antes de ejecutar.
