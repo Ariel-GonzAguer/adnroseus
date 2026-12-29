@@ -6,6 +6,7 @@
 import { useState } from "react";
 import { useFocusTrap } from "./FocusTrap";
 import { Leaderboard } from "./Leaderboard";
+import { AmbientBackground } from "./AmbientBackground";
 import { useGameStore } from "../stores/gameStore";
 import { latestEntry, useScoresStore } from "../stores/scoresStore";
 import { peekSavedRun } from "../services/savedRun";
@@ -15,6 +16,13 @@ interface MenuProps {
   /** Called when the player opens the settings screen. */
   onOpenSettings: () => void;
 }
+
+/**
+ * Irregular, membrane-like frame radii for dialog surfaces: organic edges
+ * instead of plain cards, as per PRODUCT.md.
+ */
+export const membraneFrame =
+  "rounded-[28px_10px_30px_14px/14px_30px_10px_28px] border border-bio-500/25 bg-abyss-900/95 shadow-[0_0_40px_rgba(6,182,212,0.08),inset_0_0_60px_rgba(4,8,15,0.9)]";
 
 /** Shared visual frame for menu overlays. */
 function Dialog({
@@ -28,26 +36,30 @@ function Dialog({
 }) {
   const ref = useFocusTrap<HTMLDivElement>(true);
   return (
-    <div
-      ref={ref}
-      role="dialog"
-      aria-modal="true"
-      aria-labelledby={labelledBy}
-      className="absolute inset-0 z-20 flex flex-col items-center justify-center gap-6 bg-zinc-950/95 p-6"
-    >
-      {children}
-      <h2 id={labelledBy} className="sr-only">
-        {title}
-      </h2>
+    <div className="absolute inset-0 z-20 flex items-center justify-center overflow-hidden p-4 sm:p-6">
+      <AmbientBackground />
+      <div className="scanlines absolute inset-0" aria-hidden="true" />
+      <div
+        ref={ref}
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby={labelledBy}
+        className={`${membraneFrame} relative z-10 flex max-h-full w-full max-w-lg flex-col items-center gap-5 overflow-y-auto p-8`}
+      >
+        {children}
+        <h2 id={labelledBy} className="sr-only">
+          {title}
+        </h2>
+      </div>
     </div>
   );
 }
 
 /** Shared button styles (focus-visible ring included). */
 export const menuButton =
-  "rounded-md bg-red-600 px-8 py-3 font-bold text-white transition-colors hover:bg-red-500 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-red-400";
+  "rounded-[14px_6px_16px_8px/8px_16px_6px_14px] bg-sanguis-600 px-8 py-3 font-bold tracking-wide text-white uppercase shadow-[0_0_18px_rgba(255,77,109,0.35)] transition-colors hover:bg-sanguis-500 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-sanguis-300";
 const secondaryButton =
-  "rounded-md border border-zinc-500 px-6 py-2 font-bold text-zinc-100 transition-colors hover:border-zinc-300 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-red-400";
+  "rounded-[12px_6px_14px_8px/8px_14px_6px_12px] border border-bio-500/40 px-6 py-2 font-bold tracking-wide text-bio-300 uppercase transition-colors hover:border-bio-300 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-bio-300";
 
 /**
  * Start screen: title, play button, settings and the leaderboard.
@@ -62,10 +74,13 @@ export function StartMenu({ onOpenSettings }: MenuProps) {
 
   return (
     <Dialog title="Main menu" labelledBy="start-menu-title">
-      <p id="start-menu-title" className="text-4xl font-bold tracking-tight text-zinc-100">
+      <p
+        id="start-menu-title"
+        className="font-display text-3xl text-sanguis-400 drop-shadow-[0_0_14px_rgba(255,77,109,0.55)] sm:text-4xl"
+      >
         adnroseus
       </p>
-      <p className="max-w-md text-center text-zinc-400">
+      <p className="max-w-md text-center text-sm leading-relaxed text-bio-300/80">
         El organismo abisal sanguis roseus muta al recibir daño. Detenelo.
       </p>
       <button type="button" className={menuButton} onClick={() => useGameStore.getState().start()}>
@@ -94,7 +109,7 @@ export function StartMenu({ onOpenSettings }: MenuProps) {
           Leaderboard
         </button>
       </div>
-      <p className="text-xs text-zinc-400">
+      <p className="text-xs text-bio-300/60">
         WASD mover · mouse girar · Espacio disparar · Esc pausa
       </p>
       <Leaderboard />
@@ -113,7 +128,7 @@ export function StartMenu({ onOpenSettings }: MenuProps) {
 export function PauseMenu({ onOpenSettings }: MenuProps) {
   return (
     <Dialog title="Paused" labelledBy="pause-menu-title">
-      <p id="pause-menu-title" className="text-3xl font-bold text-zinc-100">
+      <p id="pause-menu-title" className="font-display text-2xl text-bio-300">
         Pausa
       </p>
       <div className="flex flex-col gap-3">
@@ -166,13 +181,13 @@ export function GameOverMenu({ onOpenSettings }: MenuProps) {
 
   return (
     <Dialog title="Game over" labelledBy="gameover-menu-title">
-      <p id="gameover-menu-title" className="text-3xl font-bold text-red-400">
+      <p id="gameover-menu-title" className="font-display text-2xl text-sanguis-400">
         Game over
       </p>
       <p className="text-zinc-100">
         Score <span className="font-bold">{score}</span> · Wave {wave}
       </p>
-      <p aria-live="polite" className="text-xs text-zinc-400" data-testid="remote-status">
+      <p aria-live="polite" className="text-xs text-bio-300/70" data-testid="remote-status">
         {remoteStatus === "sent"
           ? "Score enviado al leaderboard global"
           : remoteStatus === "sending"
@@ -207,7 +222,7 @@ export function GameOverMenu({ onOpenSettings }: MenuProps) {
           type="text"
           maxLength={20}
           placeholder="Tu nombre"
-          className="rounded-md border border-zinc-500 bg-zinc-900 px-3 py-2 text-zinc-100 focus-visible:outline focus-visible:outline-2 focus-visible:outline-red-400"
+          className="rounded-[12px_6px_14px_8px/8px_14px_6px_12px] border border-bio-500/40 bg-abyss-950 px-3 py-2 text-zinc-100 placeholder:text-bio-300/40 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-bio-300"
         />
         <button type="submit" className={secondaryButton}>
           Guardar nombre

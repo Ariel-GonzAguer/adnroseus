@@ -31,15 +31,24 @@
 
 ## Phase 5 — Integración, QA y entrega
 
-- [ ] Loop completo: partida → puntuación → leaderboard → reinicio, sin errores de consola.
-- [ ] QA de rendimiento (fps, tamaño del bundle) y accesibilidad final.
-- [ ] Build de producción y despliegue (Netlify estático; backend ya en VPS): custom domain `adnroseus.gatorojolab.com` en Netlify (rename del sitio desde `adnadn`, CNAME en Cloudflare y CORS del backend actualizados).
-- [ ] Scripts de versión (patrón pasaporte-birra): `bump-version.mjs` sincronizando `package.json` ↔ `src/constants/version.ts`, con `version:patch|minor|major|set`.
-- [ ] Service worker y aviso de actualización: `sw.js` + `offline.html`, registro solo en producción, y banner/toast de nueva versión cuando cambia la versión publicada.
-- [ ] Script de deploy `deploy-netlify.sh` (checks previos: audit, test, lint, format, build; deploy `--prod` con `NETLIFY_SITE_ID`) y atajos npm (`deploy:netlify`, `deploy:version`, `deploy:full`).
+- [x] Loop completo: partida → puntuación → leaderboard → reinicio, sin errores de consola.
+- [x] QA de rendimiento (fps, tamaño del bundle) y accesibilidad final.
+- [x] Build de producción y despliegue (Netlify estático; backend ya en VPS): custom domain `adnroseus.gatorojolab.com` en Netlify (rename del sitio desde `adnadn`, CNAME en Cloudflare y CORS del backend actualizados).
+- [x] Scripts de versión (patrón pasaporte-birra): `bump-version.mjs` sincronizando `package.json` ↔ `src/constants/version.ts`, con `version:patch|minor|major|set`.
+- [x] Service worker y aviso de actualización: `sw.js` + `offline.html`, registro solo en producción, y banner/toast de nueva versión cuando cambia la versión publicada.
+- [x] Script de deploy `deploy-netlify.sh` (checks previos: audit, test, lint, format, build; deploy `--prod` con `NETLIFY_SITE_ID`) y atajos npm (`deploy:netlify`, `deploy:version`, `deploy:full`).
+- [x] Rename del juego a `adnroseus` (REQ-022): copy, claves de localStorage, LICENSE GPL-3.0-only, sitio Netlify, dominio con TLS y CORS.
 
 ## Phase 6 — Intro cinematic y narrativa
 
 - [ ] Spec SDD propia para la intro cinematic: guion que explica el origen (fondo del mar junto a vents hidrotermales, donde se encontró _sanguis roseus_) y cómo funciona la mutación del ADN.
 - [ ] Producción de los videos de intro con SandBase (cuenta de Ariel): máximo 3 clips de hasta 15 segundos cada uno.
 - [ ] Integración en el juego: reproducción al iniciar (con opción de saltar), respeta "reducir movimiento" y degrade con gracia si el video falla o falta.
+
+## Phase 7 — Rediseño visual abisal
+
+- [x] Sistema visual completo (PRODUCT.md, dirección aprobada por Ariel): menús, HUD, paleta del motor y sprites de enemigos generados con nano banana (organismos abisales, no demonios).
+- [x] Rediseño de menús y landing: identidad abisal (paleta abyss/sanguis/bioluminiscencia, tipografía pixel self-hosted, scanlines sutiles, fondo ambiental con partículas).
+- [x] Rediseño del HUD con los mismos tokens.
+- [x] Paleta del motor: paredes/fondo abisales con vetas bioluminiscentes; enemigos como sprites billboard en el raycaster.
+- [x] Accesibilidad intacta: WCAG 2.2 AA, high-contrast y reduce-motion sobre la nueva paleta; suite en verde.

@@ -16,6 +16,8 @@ export interface GameState {
   score: number;
   /** Current wave number, starting at 1. */
   wave: number;
+  /** Highest mutation count among living organisms (0 = none mutated). */
+  mutations: number;
   /** Start a new run from the menu or game-over screen. */
   start: () => void;
   /** Restore a saved run: menu -> playing with the given vitals (Continuar). */
@@ -40,6 +42,8 @@ export interface GameState {
   addScore: (points: number) => void;
   /** Set the current wave number (called by the engine on wave change). */
   setWave: (wave: number) => void;
+  /** Set the highest mutation count among living organisms (called by the engine). */
+  setMutations: (count: number) => void;
 }
 
 /** Initial values of a run. */
@@ -49,6 +53,7 @@ const INITIAL = {
   ammo: 50,
   score: 0,
   wave: 1,
+  mutations: 0,
 } as const;
 
 /** Legal phase transitions: from -> allowed destinations. */
@@ -154,6 +159,14 @@ export const useGameStore = create<GameState>((set, get) => {
       const { phase, wave: current } = get();
       if (phase !== "playing" || wave === current) return;
       set({ wave: Math.max(1, wave) });
+    },
+
+    setMutations: (count) => {
+      const { phase, mutations } = get();
+      if (phase !== "playing") return;
+      const next = Math.max(0, count);
+      if (next === mutations) return;
+      set({ mutations: next });
     },
   };
 });

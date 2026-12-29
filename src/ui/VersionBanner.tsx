@@ -31,7 +31,7 @@ export function VersionBanner() {
     <div
       role="status"
       aria-live="polite"
-      className="absolute bottom-4 left-1/2 z-50 -translate-x-1/2 rounded-md border border-white/20 bg-neutral-900/95 px-4 py-2 text-sm text-white shadow-lg"
+      className="absolute bottom-4 left-1/2 z-50 -translate-x-1/2 rounded-[12px_6px_14px_8px/8px_14px_6px_12px] border border-bio-400/40 bg-abyss-900/95 px-4 py-2 text-sm text-white shadow-[0_0_24px_rgba(34,211,238,0.25)]"
     >
       Hay una nueva versión ({remote}) disponible. Estás en {current}.{" "}
       <button

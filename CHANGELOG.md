@@ -1,6 +1,39 @@
 # Changelog
 
-<!-- sdd-changelog:last-commit=9b943e17b1598f77f3ed84d9d373ff55fd283e49 -->
+<!-- sdd-changelog:last-commit=6f3b214a469ee52ce6ffe9e79c6295c1ec743e32 -->
+
+## [0.5.0] - 2026-12-29
+
+### Added
+
+- Abyssal bioluminescent visual identity across the whole game (PRODUCT.md): abyss blue-black surfaces, sanguis rose accents, bio cyan highlights, subtle CRT scanlines and self-hosted Press Start 2P pixel font (`public/fonts/press-start-2p-latin.woff2`, latin subset, OFL license); design tokens in `@theme` (`src/index.css`).
+- Ambient background canvas (`src/ui/AmbientBackground.tsx`): drifting bioluminescent motes with pure helpers (`createMotes`/`stepMotes`/`drawFrame`), DPR-aware, paused when hidden or under reduce-motion.
+- Membrane-framed dialogs and menus (`src/ui/menus.tsx`, `src/ui/SettingsMenu.tsx`, `src/ui/Leaderboard.tsx`): irregular organic radii, bio border glow, sanguis primary buttons, pixel-font title with glow.
+- Generated enemy sprites (`public/sprites/sanguis-drifter.png`, `sanguis-spiker.png`, 256x256, transparent): nano-banana generation with magenta chroma-key post-processing; `SPRITE_MANIFEST` preload in `GameScene` and billboard textures per organism.
+- True billboard rendering (`src/game/render.ts`): `RenderScene` redrawn onto a `CanvasTexture` with Wolfenstein-style per-column `drawImage` slicing (`spriteSlice`), z-buffer occlusion and procedural fallback (tinted column + bioluminescent eyes) when a texture is missing.
+- Mutation indicator in the HUD (`src/stores/gameStore.ts`, `src/game/engine.ts`, `src/ui/GameCanvas.tsx`): highest mutation count among living organisms, shown as "Mut N" with a sanguis accent only while N > 0.
+- Offline identity: the service worker (`adn-shell-v2`) precaches the pixel font and both sprites alongside `offline.html`.
+
+### Changed
+
+- Abyssal engine palette: sky `0x04080f`, floor `0x0a1422`, walls `0x16273d`/`0x1f3552` with bioluminescent veins (`0x1f6f8a`) every ~48 columns; rose enemies (`0xff7590`), bio eyes, rose muzzle flash. No Doom gray/red remains.
+- Accessibility on the new palette: high-contrast remaps abyss/bio tokens; reduce-motion disables scanlines entirely (`content: none`) and freezes the ambient canvas.
+
+### Tests
+
+- 177 tests in 23 files: new `spriteSlice` clamping tests, `RenderScene` billboard-path pixel tests with the real PNGs (>200 organism pixels, 0 magenta pixels in frame), fallback coverage and 2 HUD mutation-indicator cases; typecheck/lint/format/build all clean.
+
+### Notes
+
+- Phase 7 of the roadmap complete. Phase 6 (intro cinematic with SandBase videos, pending on Ariel) comes next.
+- Independent validator round 1 failed on chroma-key residue (RGB magenta under alpha 0), wrong font subset (cyrillic-ext instead of latin), scanlines active under reduce-motion and the missing mutation indicator; all fixed and re-validated to 6/6 PASS. Checks ran in the orchestrator session because the validator session lacks shell permissions (see `specs/2026-12-29-visual-abisal/validation.md`).
+
+## 2026-12-28
+
+- feat: agregar .commandcode al archivo .gitignore
+- feat: implement entrega-version-deploy feature with version management and service worker
+- docs: phase 4 complete handoff
+- chore(release): 0.4.0
 
 All notable changes to this project will be documented in this file.
 

@@ -30,7 +30,7 @@ export function GameCanvas() {
       parent,
       width: parent.clientWidth || 800,
       height: parent.clientHeight || 600,
-      backgroundColor: "#05070a",
+      backgroundColor: "#04080f",
       scale: {
         mode: Phaser.Scale.FIT,
         autoCenter: Phaser.Scale.CENTER_BOTH,
@@ -57,7 +57,7 @@ export function GameCanvas() {
   }, []);
 
   return (
-    <div className="relative h-dvh w-full bg-black" ref={parentRef}>
+    <div className="scanlines relative h-dvh w-full bg-abyss-950" ref={parentRef}>
       <Hud />
     </div>
   );
@@ -72,6 +72,7 @@ export function Hud() {
   const ammo = useGameStore((s) => s.ammo);
   const score = useGameStore((s) => s.score);
   const wave = useGameStore((s) => s.wave);
+  const mutations = useGameStore((s) => s.mutations);
   const [touch] = useState(isTouchDevice);
 
   const lifePct = Math.round((life / maxLife) * 100);
@@ -88,40 +89,55 @@ export function Hud() {
     >
       <div className="flex items-start justify-between">
         <div>
-          <p className="text-xs uppercase tracking-widest text-zinc-400">Health</p>
+          <p className="text-xs uppercase tracking-widest text-bio-300/70">Health</p>
           {/* aria-live announces critical health changes to screen readers. */}
           <p
             aria-live={critical ? "assertive" : "off"}
-            className={`text-3xl font-bold ${critical ? "text-red-400" : "text-zinc-100"}`}
+            className={`text-3xl font-bold ${
+              critical
+                ? "text-sanguis-400 drop-shadow-[0_0_8px_rgba(255,77,109,0.6)]"
+                : "text-zinc-100"
+            }`}
           >
             {lifePct}%
           </p>
-          <p className="text-xs text-zinc-400">
+          <p className="text-xs text-bio-300/70">
             {life}/{maxLife} HP
             {critical ? " — critical" : ""}
           </p>
         </div>
         <div className="text-right">
-          <p className="text-xs uppercase tracking-widest text-zinc-400">Score</p>
+          <p className="text-xs uppercase tracking-widest text-bio-300/70">Score</p>
           <p className="text-2xl font-bold">{score}</p>
-          <p className="text-xs text-zinc-400">Wave {wave}</p>
+          <p className="text-xs text-bio-300/70">
+            Wave {wave}
+            {mutations > 0 ? (
+              <>
+                {" · "}
+                {/* Mutation accent: sanguis when organisms have mutated. */}
+                <span className="text-sanguis-400" data-testid="hud-mutations">
+                  Mut {mutations}
+                </span>
+              </>
+            ) : null}
+          </p>
         </div>
       </div>
 
       <div className="flex items-end justify-between">
         <div>
-          <p className="text-xs uppercase tracking-widest text-zinc-400">Ammo</p>
+          <p className="text-xs uppercase tracking-widest text-bio-300/70">Ammo</p>
           <p className="text-2xl font-bold">{ammo}</p>
         </div>
-        {!touch && <p className="text-xs text-zinc-400">WASD move · mouse turn · Space shoot</p>}
+        {!touch && <p className="text-xs text-bio-300/50">WASD move · mouse turn · Space shoot</p>}
       </div>
       {/* Accessible crosshair: decorative, pinned to the exact screen center. */}
       <div
         aria-hidden="true"
         className="absolute top-1/2 left-1/2 h-8 w-8 -translate-x-1/2 -translate-y-1/2"
       >
-        <span className="absolute top-0 left-1/2 h-8 w-0.5 -translate-x-1/2 bg-zinc-300/70" />
-        <span className="absolute top-1/2 left-0 h-0.5 w-8 -translate-y-1/2 bg-zinc-300/70" />
+        <span className="absolute top-0 left-1/2 h-8 w-0.5 -translate-x-1/2 bg-bio-300/70" />
+        <span className="absolute top-1/2 left-0 h-0.5 w-8 -translate-y-1/2 bg-bio-300/70" />
       </div>
     </div>
   );

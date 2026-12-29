@@ -1,21 +1,27 @@
 /*
- * ADN service worker: minimal offline support, no dependencies.
+ * adnroseus service worker: minimal offline support, no dependencies.
  *
  * Strategy:
- * - Precache: offline.html (self-contained fallback page).
+ * - Precache: offline.html (self-contained fallback) plus the pixel font and
+ *   organism sprites, so the visual identity survives offline reloads.
  * - Navigations: network-first, fall back to offline.html when offline.
  * - Never touch cross-origin responses (the PocketBase API bypasses the SW).
  * - SKIP_WAITING lets "Recargar" in the version banner activate a new SW.
  */
 
-const CACHE_NAME = "adn-shell-v1";
-const OFFLINE_URL = "offline.html";
+const CACHE_NAME = "adn-shell-v2";
+const PRECACHE = [
+  "offline.html",
+  "fonts/press-start-2p-latin.woff2",
+  "sprites/sanguis-drifter.png",
+  "sprites/sanguis-spiker.png",
+];
 
 self.addEventListener("install", (event) => {
   event.waitUntil(
     caches
       .open(CACHE_NAME)
-      .then((cache) => cache.add(OFFLINE_URL))
+      .then((cache) => cache.addAll(PRECACHE))
       .then(() => self.skipWaiting()),
   );
 });
@@ -46,7 +52,7 @@ self.addEventListener("fetch", (event) => {
         return await fetch(request);
       } catch {
         const cache = await caches.open(CACHE_NAME);
-        return cache.match(OFFLINE_URL);
+        return cache.match("offline.html");
       }
     })(),
   );

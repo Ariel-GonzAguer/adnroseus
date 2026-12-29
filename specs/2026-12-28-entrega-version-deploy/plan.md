@@ -30,7 +30,7 @@
 ## TASK-021 (REQ-021) - Validación
 
 - [x] 21.1 Suite completa local en verde (typecheck/lint/test/format/build).
-- [ ] 21.2 Validación manual con evidencia: `dist/version.json` correcto tras build, banner simulando versión remota mayor (y recarga), `offline.html` servido, deploy a Netlify (con aprobación explícita de Ariel) sirviendo `version.json`.
+- [x] 21.2 Validación manual con evidencia: `dist/version.json` correcto tras build, banner simulando versión remota mayor (y recarga), `offline.html` servido, deploy a Netlify (con aprobación explícita de Ariel) sirviendo `version.json`.
 
 ## TASK-022 (REQ-022) - Rename a adnroseus
 

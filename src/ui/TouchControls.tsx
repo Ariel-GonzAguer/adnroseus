@@ -75,7 +75,7 @@ export function TouchControls() {
         ref={stickRef}
         aria-label="Joystick de movimiento"
         role="group"
-        className="pointer-events-auto absolute bottom-24 left-6 h-32 w-32 rounded-full border-2 border-zinc-600/70 bg-zinc-900/50"
+        className="pointer-events-auto absolute bottom-24 left-6 h-32 w-32 rounded-full border-2 border-bio-400/50 bg-abyss-900/60"
         style={{
           marginBottom: "env(safe-area-inset-bottom)",
           marginLeft: "env(safe-area-inset-left)",
@@ -87,13 +87,13 @@ export function TouchControls() {
       >
         <div
           ref={knobRef}
-          className="absolute top-1/2 left-1/2 h-12 w-12 -translate-x-1/2 -translate-y-1/2 rounded-full bg-zinc-400/80"
+          className="absolute top-1/2 left-1/2 h-12 w-12 -translate-x-1/2 -translate-y-1/2 rounded-full bg-bio-300/80"
         />
       </div>
       <button
         type="button"
         aria-label="Disparar"
-        className="pointer-events-auto absolute right-6 bottom-6 h-20 w-20 rounded-full border-2 border-red-400/80 bg-red-600/70 font-bold text-white"
+        className="pointer-events-auto absolute right-6 bottom-6 h-20 w-20 rounded-full border-2 border-sanguis-300/80 bg-sanguis-600/80 font-bold text-white shadow-[0_0_16px_rgba(255,77,109,0.5)]"
         style={{
           marginBottom: "env(safe-area-inset-bottom)",
           marginRight: "env(safe-area-inset-right)",

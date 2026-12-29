@@ -41,10 +41,10 @@ export function Leaderboard() {
 
   return (
     <section aria-labelledby="leaderboard-title" id="leaderboard-panel" className="w-full max-w-sm">
-      <h3 id="leaderboard-title" className="text-xs uppercase tracking-widest text-zinc-400">
+      <h3 id="leaderboard-title" className="text-xs uppercase tracking-widest text-bio-300/70">
         Leaderboard
       </h3>
-      <p aria-live="polite" className="text-xs text-zinc-400" data-testid="leaderboard-source">
+      <p aria-live="polite" className="text-xs text-bio-300/70" data-testid="leaderboard-source">
         {source === "global"
           ? "Top global"
           : source === "offline"
@@ -52,7 +52,7 @@ export function Leaderboard() {
             : "Top local"}
       </p>
       {rows.length === 0 ? (
-        <p className="text-sm text-zinc-400">Todavía no hay partidas guardadas.</p>
+        <p className="text-sm text-bio-300/70">Todavía no hay partidas guardadas.</p>
       ) : (
         <ol className="mt-2 flex flex-col gap-1">
           {rows.map((entry, i) => (

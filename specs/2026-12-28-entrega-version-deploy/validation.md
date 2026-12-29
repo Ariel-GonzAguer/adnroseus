@@ -22,22 +22,22 @@
 
 ### VAL-028 (REQ-021) - Flujo completo y deploy real
 
-- [ ] Evidencia documentada: banner de actualización simulando versión remota mayor y recarga, `offline.html` servido, y deploy a Netlify (con aprobación de Ariel) sirviendo `version.json`
+- [x] Evidencia documentada: banner de actualización simulando versión remota mayor y recarga, `offline.html` servido, y deploy a Netlify (con aprobación de Ariel) sirviendo `version.json`
 
 ### VAL-029 (REQ-022) - Rename verificado
 
-- [ ] 0 referencias a los nombres/claves viejos en código vivo y tests; suite 100% verde; sitio sirviendo en `adnroseus.gatorojolab.com` con TLS; CORS del backend acepta el nuevo origen (verificación HTTP real)
+- [x] 0 referencias a los nombres/claves viejos en código vivo y tests; suite 100% verde; sitio sirviendo en `adnroseus.gatorojolab.com` con TLS; CORS del backend acepta el nuevo origen (verificación HTTP real)
 
 ## Results
 
-| VAL     | Resultado    | Evidencia                                                                                                                                   |
-| ------- | ------------ | ------------------------------------------------------------------------------------------------------------------------------------------- |
-| VAL-024 | PASS         | validateArg exportada + tests (bump-version.test.mjs:7-22), CLI real exit 1, suite 169/169, typecheck 0                                     |
-| VAL-025 | PASS         | versionStore/VersionBanner + tests (versionStore.test.ts, VersionBanner.test.tsx), lint/format 0                                            |
-| VAL-026 | PASS         | sw.js/offline.html/ServiceWorkerRegister + tests (5), build incluye sw.js, offline.html, version.json en dist                               |
-| VAL-027 | PASS         | deploy-netlify.sh revisado línea por línea, bash -n OK, guard abort exit 1 verificado, scripts npm + .env.example                           |
-| VAL-028 | NOT EXECUTED | Deploy real a Netlify pendiente de aprobación de Ariel                                                                                      |
-| VAL-029 | PARTIAL      | Código y checks verdes (169/169), 0 referencias viejas, sitio+TLS+CORS verificados; falta deploy que sirva el sitio nuevo (junto a VAL-028) |
+| VAL     | Resultado | Evidencia                                                                                                                                                                                                     |
+| ------- | --------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| VAL-024 | PASS      | validateArg exportada + tests (bump-version.test.mjs:7-22), CLI real exit 1, suite 169/169, typecheck 0                                                                                                       |
+| VAL-025 | PASS      | versionStore/VersionBanner + tests (versionStore.test.ts, VersionBanner.test.tsx), lint/format 0                                                                                                              |
+| VAL-026 | PASS      | sw.js/offline.html/ServiceWorkerRegister + tests (5), build incluye sw.js, offline.html, version.json en dist                                                                                                 |
+| VAL-027 | PASS      | deploy-netlify.sh revisado línea por línea, bash -n OK, guard abort exit 1 verificado, scripts npm + .env.example                                                                                             |
+| VAL-028 | PASS      | Deploy ejecutado por Ariel (`pnpm deploy:netlify`): https://adnroseus.gatorojolab.com sirve title adnroseus, version.json 0.4.0, sw.js y offline.html (200); CORS del backend acepta el dominio (header real) |
+| VAL-029 | PASS      | 0 referencias viejas (git grep), suite 169/169, TLS activo en adnroseus.gatorojolab.com, CORS verificado con headers reales; CNAME viejo de adn pendiente de limpieza menor                                   |
 
 ## Validation log
 

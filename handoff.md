@@ -2,128 +2,125 @@
 
 ## Metadata
 
-- Updated (UTC): 2026-12-28T23:59:00Z (aprox.)
-- Author: sdd-dl (orquestador SDD) en OpenCode con GLM 5.3 Flash (River: `river/zai-org/GLM-5.3-Flash`)
-- Project directory: `C:\Users\arieg\OneDrive\Escritorio\Ariel\projects\2026-proyectos\experimental-y-otros\adn`
-- Git branch / HEAD: `main` @ docs de cierre de Phase 4 (ver abajo). Working tree limpio tras commits.
-- Status: COMPLETE (Phase 4 merged) / NEXT: Phase 5 (integración, QA y entrega en Netlify)
+- Updated (UTC): 2026-12-29
+- Author: sdd-dl orquestador (OpenCode, GLM 5.3 Flash)
+- Project directory: C:\Users\arieg\OneDrive\Escritorio\Ariel\projects\2026-proyectos\experimental-y-otros\adn
+- Git branch / HEAD: main @ 6f3b214 (sin rama de feature: trabajo directo en main, sin commits de Phase 7)
+- Status: WAITING_APPROVAL
 
 ## Original objective
 
-Crear un juego web FPS con estética retro oscura basado en el repo `mysterious-organism`
-(https://github.com/Ariel-GonzAguer/mysterious-organism), usando SDD completo:
-Phaser (motor), Vite + React, Zustand, TypeScript + pnpm + oxlint + oxfmt + Vitest,
-backend PocketBase en la VPS con el agente `vps-windows` para leaderboard + guardado
-de partidas, con foco en accesibilidad, UX, responsivo y web.
+Phase 7 del roadmap SDD de adnroseus: rediseño visual "abismo bioluminiscente"
+(menús, HUD, motor, sprites) con la skill impeccable, sin tocar gameplay ni
+accesibilidad. Spec: `specs/2026-12-29-visual-abisal/`.
 
 ## Current state
 
-- Fases 1 a 4 mergeadas a `main` (releases 0.1.0, 0.2.0, 0.3.0 y 0.4.0). CHANGELOG al día.
-- Phase 4 (`specs/2026-12-28-backend-leaderboard/`) en `state: merged`: 4/4 VAL PASS,
-  roadmap con Phase 4 [x], trazabilidad limpia, 0 BLOCKING.
-- Commits de Phase 4: `9b943e1` (feat: código + specs), `af486dc` (chore(release): 0.4.0)
-  y el commit docs de este handoff.
-- Working tree limpio tras el cierre.
+- state.md: `validated`. VALID-030..035: 6/6 PASS con evidencia en
+  `specs/2026-12-29-visual-abisal/validation.md`. trace.js sin issues;
+  status.js: 15/15 TASKs, 7/7 checks, 0 blocking.
+- Todo el trabajo de Phase 7 está SIN COMMIT en main (24 rutas en git status).
+- CHANGELOG.md ya tiene la entrada [0.5.0] escrita (sin commit).
+- Falta: aprobación de Ariel para commitear, bump 0.5.0, marcar roadmap y
+  cerrar `merged`.
 
-## SDD state
+## Decisions and constraints
 
-- Feature cerrada: `specs/2026-12-28-backend-leaderboard/` (Phase 4 del roadmap),
-  `state: merged` con aprobación de Ariel para commits, merge y corrección de constitución
-  (`@pocketbase/js` → `pocketbase` en `specs/constitution/tech-stack.md`), 2026-12-28.
-- Próxima feature: Phase 5 del roadmap (integración, QA y despliegue en Netlify).
+- Dirección visual aprobada: abismo bioluminiscente (NO Doom). Fuente de
+  verdad: PRODUCT.md.
+- Commits solo con aprobación explícita de Ariel; nunca push a main sin pedirlo.
+- `text-zinc-100` aceptado como color de texto neutro (no superficie); decisión
+  registrada en state.md.
+- Sprites: generados con `opencode/gemini-nano-banana-2.1` (el modelo
+  `google/gemini-nano-banana-3` da "API key not valid"). Chroma-key del fondo
+  magenta hecho con script node (@napi-rs/canvas), no ffmpeg: ffmpeg colorkey
+  deja RGB magenta residual bajo alpha 0.
+- Fuente Press Start 2P: usar el subset latin de Google Fonts (12512 bytes,
+  URL e3t4euO8T-267oIAQAu6jDQyK3nVivM.woff2). El primer bloque del CSS es
+  cyrillic-ext.
+- Validator SDD corre sin shell: el orquestador ejecuta los checks y registra
+  la desviación en validation.md (precedente fases 2-7).
+- Phase 6 (intro cinematic) espera los videos que genera Ariel con SandBase.
 
-## Verified results (última corrida, 2026-12-28)
+## Changes made
 
-- `pnpm typecheck` → exit 0
-- `pnpm lint` (oxlint) → exit 0
-- `pnpm test` (vitest) → 17 archivos, 140/140 tests, exit 0
-- `pnpm format:check` (oxfmt --check) → exit 0
-- `pnpm build` (tsc + vite) → exit 0
-- QA HTTP contra la instancia real (`node scripts/pb-validate.mjs`): 11/11 PASS
-- Validación independiente: ronda 1 (2 PARTIAL corregidos) y ronda 2 PASS sin bloqueantes;
-  evidencia en `specs/2026-12-28-backend-leaderboard/validation.md`.
+### Files
 
-## Decisions (Phase 4)
+- `src/index.css`: tokens @theme (abyss/sanguis/bio), @font-face, .scanlines
+  con variantes high-contrast (dim) y reduce-motion (content: none).
+- `src/ui/AmbientBackground.tsx`: nuevo, partículas bio en canvas.
+- `src/ui/menus.tsx`, `src/ui/SettingsMenu.tsx`, `src/ui/Leaderboard.tsx`,
+  `src/ui/VersionBanner.tsx`, `src/ui/TouchControls.tsx`: rediseño membrana.
+- `src/ui/GameCanvas.tsx`: HUD con tokens, "Mut N" (indicador de mutación),
+  scanlines en el contenedor del juego.
+- `src/stores/gameStore.ts`: estado `mutations` + `setMutations`.
+- `src/game/engine.ts`: `SPRITE_MANIFEST` + preload, color de enemigo rosa,
+  `pushMutations()` por frame.
+- `src/game/render.ts`: RenderScene refactorizado a CanvasTexture con
+  billboards por columna (spriteSlice con clamp) y fallback procedural.
+- `src/game/render.test.ts`: nuevo, 6 tests (slicing + billboard path con PNG
+  reales: >200 px rosa, 0 px magenta, fallback).
+- `src/ui/hud.test.tsx`: 2 casos de indicador de mutación.
+- `public/fonts/press-start-2p-latin.woff2`: nuevo (latin, 12512 bytes).
+- `public/sprites/sanguis-drifter.png` (41 KB), `sanguis-spiker.png` (90 KB):
+  nuevos, 256x256, fondo transparente real.
+- `public/sw.js`: cache adn-shell-v2 precachea offline + fuente + sprites.
+- `PRODUCT.md`: nuevo, dirección visual (requisito de impeccable).
+- `specs/2026-12-29-visual-abisal/`: spec completa, state=validated.
+- `specs/constitution/roadmap.md`: Phase 5 marcada [x] (de fase anterior).
+- `CHANGELOG.md`: entrada [0.5.0].
+- `.impeccable-shots/`: capturas de verificación (no commitear; candidato a
+  .gitignore junto con la verificación visual).
 
-- SDK oficial de PocketBase: paquete `pocketbase` 0.29.0 (el tech-stack decía `@pocketbase/js`,
-  que no existe; corregido en clarifications y ahora también en la constitución).
-- Identidad sin cuentas visibles: sign-up silencioso, credenciales en localStorage
-  (`adn-pb-credentials`); run-id por jugador (`adn-run-id:<playerId>`).
-- Instancia dedicada `pocketbase@adn` en la VPS (patrón multi-app, systemd, puerto 8093):
-  `https://api-adn.gatorojolab.com`, TLS automático, backup diario, panel `/_/` solo por
-  túnel SSH (`superuserIPs` loopback). Colecciones: `players` (auth), `scores` (lectura
-  pública, creación solo del dueño autenticado), `runs` (ownership estricto; el list anónimo
-  se bloquea además con el hook `adn_runs_guard.pb.js`).
-- Rate limits: players:create 3/10min, players:auth 3/10min, *:auth 10/min, *:create 30/min,
-  batch 5/10s, /api/ 600/min.
-- CORS por allowlist en TODAS las instancias PB (adn, michicoins, estadobirra, glutencorp):
-  ADN acepta localhost/127.0.0.1:5173, `https://adnadn.netlify.app` y `https://adn.gatorojolab.com`.
-  Backups de la VPS en `/root/cors-backups-20261228-234322/`.
-- DNS: `adn.gatorojolab.com` CNAME → `adnadn.netlify.app` (DNS only, Netlify emite el cert).
-  `api-adn.gatorojolab.com` A → 68.168.30.189 (backend).
-- El envío del score al leaderboard global se dispara al confirmar el nombre en el game over
-  o al salir de esa pantalla (Reintentar/Menú), con guard anti-duplicado (bloquea `sending`/`sent`,
-  permite retry tras `failed`); el nombre enviado es el de la entrada local.
-- El leaderboard local (localStorage) sigue siendo la fuente offline; el remoto es fallback
-  en pantalla con nota "Sin conexión". Snapshot de partida: local siempre, remoto best-effort.
+### Environment or external systems
 
-## Files of Phase 4 (commiteados)
+- Ninguno en esta fase (sin deploy; el deploy lo ejecuta Ariel con
+  `pnpm deploy:netlify`).
 
-- Nuevos: `src/services/pb.ts`, `src/services/pb.test.ts`, `src/services/savedRun.ts`,
-  `scripts/pb-validate.mjs`, `.env.example`, `specs/2026-12-28-backend-leaderboard/` (spec).
-- Modificados: `src/stores/gameStore.ts` (`restore`), `src/stores/scoresStore.ts`
-  (`submitRemote`, `latestEntry`, persist selectivo), `src/ui/Leaderboard.tsx` (top remoto +
-  fallback), `src/ui/menus.tsx` (Continuar, estado de envío, guard), `src/App.tsx`
-  (snapshot/limpieza), `src/game/engine.ts` (`initialWave`), `src/game/organism.ts`
-  (`seekWave`), `src/test/setup.ts` (env determinista), `index.html` (meta sin Doom),
-  `src/game/raycaster.ts` (comentario), constitución (tech-stack corregido, roadmap Phase 4
-  [x] + Phase 6 intro cinematic), `handoff.md`.
-- Locales NO commiteados (en `.gitignore`): `.env` con `VITE_POCKETBASE_URL=https://api-adn.gatorojolab.com`
-  (creado por Ariel a mano; la política del entorno bloquea escribirlo por tool).
+## Verification
 
-## Pending / next steps
+| Check | Result | Evidence |
+| --- | --- | --- |
+| `pnpm test` | PASS | 177/177 en 23 archivos |
+| `pnpm typecheck` / `lint` / `format:check` / `build` | PASS | todos en 0; sprites y fuente en dist |
+| Validator independiente (2 rondas) | PASS | ronda 1: FAIL (chroma-key residual, subset de fuente, scanlines en reduce-motion, mutación faltante); ronda 2: PASS con reservas (ver validation.md) |
+| `node .../trace.js visual-abisal` | PASS | sin issues de trazabilidad |
+| `node .../status.js` | PASS | state validated, 6/6 VAL PASS, 0 blocking |
+| Capturas Chrome DevTools (menu-final, ingame-final) | PASS | look abisal confirmado en desktop y móvil; ningún organismo en cuadro (enemigos idle sin LOS), billboard cubierto por tests de píxeles |
 
-1. Phase 5 (integración, QA y entrega): loop completo sin errores de consola, QA de
-   rendimiento y accesibilidad final, y despliegue Netlify. Pendiente del lado de Ariel:
-   agregar `adn.gatorojolab.com` como custom domain en el sitio Netlify (el DNS ya está
-   apuntado); después, verificación final de cert.
-2. Phase 6 (nueva, ya en el roadmap): intro cinematic con guion del origen y la mutación,
-   videos con SandBase (máx. 3 clips de hasta 15 s), reproducción con opción de saltar y
-   respeto de "reducir movimiento". Spec SDD propia.
-3. Residuales menores documentados por el validator (no bloqueantes): credenciales single-profile
-   (cambiar de nombre pisa la password local del anterior), oráculo de enumeración en el alta
-   (400 vs 200 en username duplicado, aceptado), score/wave escribibles por el cliente
-   (anti-cheat server-side sería el siguiente paso si se quiere top honesto).
+## Next steps
 
-## Commits de Phase 4
+1. Pedir aprobación a Ariel y, si la da: bump `package.json` a 0.5.0, commits
+   sugeridos: `feat: abyssal visual identity (phase 7)` (código + assets +
+   specs + changelog) o dividir assets/specs; luego `chore(release): 0.5.0`.
+2. Marcar Phase 7 [x] en `specs/constitution/roadmap.md` y pasar
+   `specs/2026-12-29-visual-abisal/state.md` a `merged`.
+3. Decidir si `.impeccable-shots/` va a .gitignore.
+4. Deploy: lo corre Ariel (`pnpm deploy:netlify`) y se verifica version.json,
+   sw.js y sprites en producción.
+5. Phase 6 (intro cinematic): spec SDD propia cuando los videos de SandBase
+   estén listos.
 
-- `9b943e1` feat: phase 4 pocketbase leaderboard and saved runs
-- `af486dc` chore(release): 0.4.0
-- docs: handoff + roadmap Phase 4 [x] (este commit)
+## Risks and blockers
 
-## Gotchas (leídos del proyecto, vigentes)
+- Bloqueo actual: aprobación humana para commit/cierre (WAITING_APPROVAL).
+- El billboard no fue capturado con un enemigo en cuadro (IA idle sin línea de
+  vista con el jugador quieto); la evidencia del render con sprites reales es
+  automatizada (render.test.ts). Verificación visual pendiente en partida real
+  o en el deploy.
+- CNAME viejo `adn` en Cloudflare (a `adnadn.netlify.app`): no eliminar hasta
+  confirmar el dominio nuevo.
 
-- Los writes largos de archivos salen con texto corrupto: escribir en partes cortas y
-  verificar con `grep` después (en Phase 4 hubo 4 corrupciones: `一场`, `attention`, ` schwund`, `icol`).
-- PowerShell: usar redirección a archivo de log (`> "$env:TEMP\log" 2>&1`) en vez de pipes.
-- Editar md a mano rompe `oxfmt --check`: correr `pnpm oxfmt <archivo>` tras editar; oxfmt
-  además convierte em dashes de encabezados md a guión ASCII.
-- Tablas md de validation.md: oxfmt + edits parciales pueden dejar celdas extra (`|     |`);
-  `status.js` cuenta las celdas y deja de ver la evidencia. Verificar con
-  `node -e "...split('|').length"`.
-- `trace.js` espera solo el nombre del directorio (`node trace.js 2026-12-28-backend-leaderboard`);
-  si se pasa `specs/<dir>` el script duplica el prefijo y lee una ruta inexistente. Sin
-  argumento toma alfabéticamente el primer feature (puede no ser el activo).
-- Git en Windows emite warnings LF→CRLF al hacer add (inofensivos).
-- Phaser no bootea escenas en jsdom/vitest: extraer gates/helpers puros es el camino
-  (patrón `nextDir`/`shotFeedback`/`initialWave`; import dinámico de engine DESPUÉS de
-  preparar el canvas global en engine.test.ts).
-- `.env` está bloqueado por política del entorno (lectura y escritura); pedirle a Ariel
-  que lo cree a mano.
-- `status.js` da falso positivo BLOCKING si la línea de Clarifications en requirements.md
-  no contiene la palabra "resuelto".
-- Chrome DevTools MCP necesita Chrome con `--remote-debugging-port=9222` (headless con
-  `--user-data-dir` temporal; cerrar la página al terminar).
-- Subagentes con River (`river/zai-org/GLM-5.3-Flash`); Infron free agotó su límite diario.
-- El agente `vps-windows` opera DNS de Cloudflare y pide permiso por cada tool sensible;
-  anunciar parámetros antes de ejecutar.
+## Resume checklist
+
+1. Read the project instructions and this handoff.
+2. Verify branch, working tree and referenced artifacts against the actual state.
+3. Resolve any discrepancy before changing files.
+4. Start with the first pending action and preserve pre-existing changes.
+
+## References
+
+- `specs/2026-12-29-visual-abisal/` (requirements, plan, validation, state)
+- `PRODUCT.md`
+- `specs/constitution/roadmap.md`
+- `.impeccable-shots/menu-final.png`, `.impeccable-shots/ingame-final.png`

@@ -3,10 +3,11 @@
  * sensitivity. Writes straight into the persisted settings store.
  */
 import { useFocusTrap } from "./FocusTrap";
+import { membraneFrame } from "./menus";
 import { useSettingsStore } from "../stores/settingsStore";
 
 const buttonClass =
-  "rounded-md bg-red-600 px-8 py-3 font-bold text-white transition-colors hover:bg-red-500 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-red-400";
+  "rounded-[14px_6px_16px_8px/8px_16px_6px_14px] bg-sanguis-600 px-8 py-3 font-bold uppercase tracking-wide text-white shadow-[0_0_18px_rgba(255,77,109,0.35)] transition-colors hover:bg-sanguis-500 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-sanguis-300";
 const labelClass = "flex items-center justify-between gap-6 text-sm text-zinc-100";
 
 /**
@@ -29,9 +30,9 @@ export function SettingsMenu({ onClose }: { onClose: () => void }) {
       role="dialog"
       aria-modal="true"
       aria-labelledby="settings-title"
-      className="absolute inset-0 z-30 flex flex-col items-center justify-center gap-6 bg-zinc-950/95 p-6"
+      className={`${membraneFrame} absolute inset-0 z-30 mx-auto my-auto flex h-fit max-h-full w-[min(92vw,28rem)] flex-col items-center gap-6 overflow-y-auto p-8`}
     >
-      <h2 id="settings-title" className="text-2xl font-bold text-zinc-100">
+      <h2 id="settings-title" className="font-display text-xl text-bio-300">
         Ajustes
       </h2>
       <div className="flex w-full max-w-sm flex-col gap-4">
@@ -42,7 +43,7 @@ export function SettingsMenu({ onClose }: { onClose: () => void }) {
             type="checkbox"
             checked={reduceMotion}
             onChange={(e) => useSettingsStore.getState().setReduceMotion(e.target.checked)}
-            className="h-5 w-5 accent-red-600"
+            className="h-5 w-5 accent-sanguis-500"
           />
         </label>
         <label className={labelClass} htmlFor="setting-high-contrast">
@@ -52,7 +53,7 @@ export function SettingsMenu({ onClose }: { onClose: () => void }) {
             type="checkbox"
             checked={highContrast}
             onChange={(e) => useSettingsStore.getState().setHighContrast(e.target.checked)}
-            className="h-5 w-5 accent-red-600"
+            className="h-5 w-5 accent-sanguis-500"
           />
         </label>
         <label className={labelClass} htmlFor="setting-sensitivity">
@@ -65,10 +66,10 @@ export function SettingsMenu({ onClose }: { onClose: () => void }) {
             step={0.1}
             value={sensitivity}
             onChange={(e) => useSettingsStore.getState().setSensitivity(Number(e.target.value))}
-            className="w-40 accent-red-600"
+            className="w-40 accent-bio-400"
           />
         </label>
-        <output htmlFor="setting-sensitivity" className="text-right text-xs text-zinc-400">
+        <output htmlFor="setting-sensitivity" className="text-right text-xs text-bio-300/70">
           {sensitivity.toFixed(1)}x
         </output>
       </div>

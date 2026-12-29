@@ -12,6 +12,7 @@ describe("Hud", () => {
       ammo: 50,
       score: 0,
       wave: 1,
+      mutations: 0,
     });
   });
 
@@ -29,12 +30,25 @@ describe("Hud", () => {
     expect(screen.getByText("Wave 3")).toBeInTheDocument();
   });
 
-  it("marks critical health with aria-live assertive and red color", () => {
+  it("hides the mutation indicator while no organism has mutated", () => {
+    render(<Hud />);
+    expect(screen.queryByTestId("hud-mutations")).not.toBeInTheDocument();
+  });
+
+  it("shows the highest mutation count with sanguis accent", () => {
+    useGameStore.setState({ mutations: 2 });
+    render(<Hud />);
+    const mut = screen.getByTestId("hud-mutations");
+    expect(mut).toHaveTextContent("Mut 2");
+    expect(mut.className).toContain("text-sanguis-400");
+  });
+
+  it("marks critical health with aria-live assertive and sanguis color", () => {
     useGameStore.setState({ life: 20 });
     render(<Hud />);
     const critical = screen.getByText("20%");
     expect(critical).toHaveAttribute("aria-live", "assertive");
-    expect(critical.className).toContain("text-red-400");
+    expect(critical.className).toContain("text-sanguis-400");
   });
 
   it("does not announce when health is high", () => {
@@ -42,7 +56,7 @@ describe("Hud", () => {
     render(<Hud />);
     const pct = screen.getByText("80%");
     expect(pct).toHaveAttribute("aria-live", "off");
-    expect(pct.className).not.toContain("text-red-400");
+    expect(pct.className).not.toContain("text-sanguis-400");
   });
 
   it("does not capture mouse events", () => {

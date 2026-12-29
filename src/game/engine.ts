@@ -126,6 +126,16 @@ export interface PlayerState {
 }
 
 /**
+ * Sprite assets loaded as billboard textures. Files live in `public/sprites/`.
+ * Only list files that actually exist: Phaser logs load errors for 404s and
+ * the spec forbids console errors. Empty until the generated PNGs land.
+ */
+export const SPRITE_MANIFEST: Array<{ key: string; file: string }> = [
+  { key: "sanguis-drifter", file: "sanguis-drifter.png" },
+  { key: "sanguis-spiker", file: "sanguis-spiker.png" },
+];
+
+/**
  * The Phaser scene that ties input, engine logic and rendering together.
  */
 export class GameScene extends Phaser.Scene {
@@ -140,6 +150,16 @@ export class GameScene extends Phaser.Scene {
 
   constructor() {
     super("game");
+  }
+
+  /**
+   * Loads billboard sprite textures when present in the manifest. Missing
+   * files fall back to the procedural organism renderer at draw time.
+   */
+  preload(): void {
+    for (const file of SPRITE_MANIFEST) {
+      this.load.image(file.key, `sprites/${file.file}`);
+    }
   }
 
   /** Phaser lifecycle: set up input, renderer and the first wave. */
@@ -179,7 +199,21 @@ export class GameScene extends Phaser.Scene {
     this.manager.update(this.player.pos, dt);
     this.updateContactDamage();
     this.handleShooting(delta);
+    this.pushMutations();
     this.draw();
+  }
+
+  /**
+   * Reports the highest mutation count among living organisms to the store
+   * (only writes when the value changes, so the HUD does not re-render per
+   * frame).
+   */
+  private pushMutations(): void {
+    const max = this.manager.all.reduce(
+      (acc, o) => (o.state !== "dead" ? Math.max(acc, o.mutations) : acc),
+      0,
+    );
+    useGameStore.getState().setMutations(max);
   }
 
   /** Keyboard + touch movement/look, scaled by the user's sensitivity. */
@@ -254,16 +288,21 @@ export class GameScene extends Phaser.Scene {
 
   /** Draws the world: walls + organism sprites + weapon feedback. */
   private draw(): void {
+    // Billboard textures when loaded (nano banana sprites); procedural
+    // fallback otherwise. Keys alternate so waves mix two organism looks.
+    const spriteKeys = ["sanguis-drifter", "sanguis-spiker"].filter((k) => this.textures.exists(k));
     const sprites: SpriteDraw[] = this.manager.all
       .filter((o) => o.state !== "dead")
-      .map((o) => {
+      .map((o, i) => {
         const dist = distance(o.pos, this.player.pos);
         return {
           angleOffset: angleOffset(this.player.dir, this.player.pos, o.pos),
           dist,
-          color: 0x88cc44,
+          // Rose translucent organism (sanguis accent from PRODUCT.md).
+          color: 0xff7590,
           alpha: Math.min(1, 1.2 - dist / 12),
           size: 0.9,
+          ...(spriteKeys.length > 0 ? { tex: spriteKeys[i % spriteKeys.length] } : {}),
         };
       });
     this.worldRenderer.drawWorld(this.player, sprites);

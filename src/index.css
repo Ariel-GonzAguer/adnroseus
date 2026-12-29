@@ -1,5 +1,60 @@
 @import "tailwindcss";
 
+/* Design tokens: deep-sea abyss world (PRODUCT.md). "abyss" backgrounds,
+   "sanguis" the pink-blood mutation accent, "bio" cold bioluminescence. */
+@theme {
+  --color-abyss-950: #04080f;
+  --color-abyss-900: #0a1422;
+  --color-abyss-800: #122036;
+  --color-abyss-700: #1b2f4a;
+  --color-sanguis-300: #ff9db0;
+  --color-sanguis-400: #ff7590;
+  --color-sanguis-500: #ff4d6d;
+  --color-sanguis-600: #e63950;
+  --color-bio-300: #67e8f9;
+  --color-bio-400: #22d3ee;
+  --color-bio-500: #06b6d4;
+  --font-display: "Press Start 2P", "Courier New", monospace;
+}
+
+/* Pixel display font, self-hosted (OFL) so the service worker serves it
+   offline. Body text keeps the system stack for readability. */
+@font-face {
+  font-family: "Press Start 2P";
+  font-style: normal;
+  font-weight: 400;
+  font-display: swap;
+  src: url("/fonts/press-start-2p-latin.woff2") format("woff2");
+}
+
+/* Subtle CRT scanlines over any surface. Disabled entirely under
+   reduce-motion; dimmed under high-contrast to keep text dominant. */
+.scanlines {
+  position: relative;
+  overflow: hidden;
+}
+.scanlines::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background: repeating-linear-gradient(
+    to bottom,
+    rgb(0 0 0 / 0%) 0px,
+    rgb(0 0 0 / 0%) 2px,
+    rgb(0 0 0 / 12%) 3px
+  );
+  z-index: 1;
+}
+.high-contrast .scanlines::after {
+  opacity: 0.4;
+}
+
+/* Reduce-motion: the scanline layer is disabled entirely (spec REQ-023). */
+.reduce-motion .scanlines::after {
+  content: none;
+}
+
 /* High-contrast accessibility mode: brighter text, borders and backdrops
    over the dark UI. Selector-per-utility keeps Tailwind untouched. */
 .high-contrast .text-zinc-400 {
@@ -8,10 +63,20 @@
 .high-contrast .text-zinc-100 {
   color: #ffffff;
 }
-.high-contrast .border-zinc-500 {
+.high-contrast .text-bio-300\/70,
+.high-contrast .text-bio-300\/60,
+.high-contrast .text-bio-300\/50 {
+  color: #e4e4e7;
+}
+.high-contrast .text-bio-300 {
+  color: #a5f3fc;
+}
+.high-contrast .border-bio-500\/40,
+.high-contrast .border-bio-500\/25 {
   border-color: #d4d4d8;
 }
-.high-contrast .bg-zinc-950\/95 {
+.high-contrast .bg-abyss-900\/95,
+.high-contrast .bg-abyss-950 {
   background-color: #101012;
 }
 
