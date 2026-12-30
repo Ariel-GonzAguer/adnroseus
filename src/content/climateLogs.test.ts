@@ -6,17 +6,19 @@ import { describe, expect, it } from "vitest";
 import { CLIMATE_LOGS, MAX_LOG_BODY_CHARS, type ClimateLog } from "./climateLogs";
 
 describe("CLIMATE_LOGS", () => {
-  it("ships at least four entries with unique ids", () => {
-    expect(CLIMATE_LOGS.length).toBeGreaterThanOrEqual(4);
+  it("ships six entries with unique ids", () => {
+    expect(CLIMATE_LOGS.length).toBe(6);
     const ids = new Set(CLIMATE_LOGS.map((log) => log.id));
     expect(ids.size).toBe(CLIMATE_LOGS.length);
   });
 
-  it("covers the four agreed topics (acidification, reefs, heat/oxygen, vents)", () => {
+  it("covers the agreed topics (acidification, reefs, heat/oxygen, vents, ATCG, warnings)", () => {
     expect(CLIMATE_LOGS[0]?.id).toBe("acidificacion");
     expect(CLIMATE_LOGS[1]?.id).toBe("arrecifes");
     expect(CLIMATE_LOGS[2]?.id).toBe("calor-oxigeno");
     expect(CLIMATE_LOGS[3]?.id).toBe("vents");
+    expect(CLIMATE_LOGS[4]?.id).toBe("adn-atcg");
+    expect(CLIMATE_LOGS[5]?.id).toBe("avisos");
   });
 
   it("keeps every body within 220 characters and non-empty", () => {
@@ -60,6 +62,14 @@ describe("CLIMATE_LOGS", () => {
     expect(vents).toContain("1977");
     expect(vents).toContain("400 °C");
     expect(vents).toContain("2500");
+    const atcg = text(CLIMATE_LOGS[4]);
+    expect(atcg).toContain("adenina");
+    expect(atcg).toContain("guanina");
+    expect(atcg).toContain("15 bases");
+    const warnings = text(CLIMATE_LOGS[5]);
+    expect(warnings).toContain("Exxon");
+    expect(warnings).toContain("1977");
+    expect(warnings).toContain("gobiernos");
   });
 
   it("stays informative, never preachy or guilt-driven", () => {

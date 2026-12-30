@@ -1,32 +1,75 @@
-# React + TypeScript + Vite
+# adnroseus
 
-This template provides a minimal setup to get React working in Vite with HMR and some Oxlint rules.
+Shooter en primera persona con estética retro abisal, jugable en el navegador (desktop y móvil). El enemigo es _sanguis roseus_, un organismo de las chimeneas hidrotermales cuyo genoma de 15 bases (A/T/C/G) muta al recibir daño y cambia sus stats en combate.
 
-Currently, two official plugins are available:
+Jugalo en https://adnroseus.gatorojolab.com
 
-- [@vitejs/plugin-react](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react) uses [Oxc](https://oxc.rs)
-- [@vitejs/plugin-react-swc](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react-swc) uses [SWC](https://swc.rs/)
+## Cómo se juega
 
-## React Compiler
+- **Desktop**: `WASD` o flechas para moverte, mouse para girar la vista, click para disparar, `Esc` para pausa.
+- **Móvil**: joystick para moverte, botón `FIRE` para disparar y arrastrar el dedo en la mitad derecha de la pantalla para girar la cámara.
+- Cada oleada sube el estrés del océano (pH y anomalía térmica) y acelera la mutación de los organismos.
+- Las bitácoras de campo se recogen en el mapa y traen datos reales con su fuente. El contador de gatos encontrados se guarda en el navegador.
 
-The React Compiler is not enabled on this template because of its impact on dev & build performances. To add it, see [this documentation](https://react.dev/learn/react-compiler/installation).
+## Stack
 
-## Expanding the Oxlint configuration
+- Phaser 3 (raycasting 2.5D en canvas) + React 19 para la UI, Vite 8 y TypeScript estricto.
+- Zustand para estado local, Tailwind CSS v4 para estilos.
+- PocketBase (VPS) para leaderboard y partidas guardadas.
+- Vitest + Testing Library, oxlint y oxfmt.
 
-If you are developing a production application, we recommend enabling type-aware lint rules by installing `tsrs` and editing `.oxlintrc.json`:
+## Requisitos
 
-```json
-{
-  "$schema": "./node_modules/oxlint/configuration_schema.json",
-  "plugins": ["react", "typescript", "oxc"],
-  "options": {
-    "typeAware": true
-  },
-  "rules": {
-    "react/rules-of-hooks": "error",
-    "react/only-export-components": ["warn", { "allowConstantExport": true }]
-  }
-}
+- Node.js 22 o superior.
+- pnpm.
+
+## Desarrollo
+
+```bash
+pnpm install
+pnpm dev
 ```
 
-See the [Oxlint rules documentation](https://oxc.rs/docs/guide/usage/linter/rules) for the full list of rules and categories.
+Sin configuración extra el juego corre offline: el leaderboard y el guardado remoto se desactivan si falta `VITE_POCKETBASE_URL`. Copiá `.env.example` a `.env` y completá la URL de PocketBase si querés usarlos.
+
+## Comandos
+
+| Comando               | Qué hace                                   |
+| --------------------- | ------------------------------------------ |
+| `pnpm dev`            | Servidor de desarrollo                     |
+| `pnpm build`          | Typecheck y build de producción            |
+| `pnpm preview`        | Sirve el build localmente                  |
+| `pnpm test`           | Suite de Vitest                            |
+| `pnpm test:watch`     | Vitest en modo watch                       |
+| `pnpm typecheck`      | TypeScript sin emitir                      |
+| `pnpm lint`           | oxlint                                     |
+| `pnpm format`         | Formatea con oxfmt                         |
+| `pnpm format:check`   | Verifica formato                           |
+| `pnpm version:patch`  | Sube la versión (también `minor`, `major`) |
+| `pnpm deploy:netlify` | Deploy a Netlify y publica la versión      |
+
+## Estructura
+
+- `src/game/`: motor puro (raycasting, render, organismos, clima, touch input), testeable sin canvas.
+- `src/ui/`: componentes React (menús, HUD, diálogos, controles táctiles).
+- `src/stores/`: stores de Zustand.
+- `src/services/`: PocketBase, partidas guardadas, bitácoras y contador de gatos.
+- `src/logic/`: lógica de ADN y reglas del juego.
+- `src/content/`: lore, copy climático y bitácoras con fuentes.
+- `public/`: sprites, fuentes, service worker y videos.
+- `specs/`: constitución del proyecto (`specs/constitution/`) y specs de cada fase.
+- `scripts/`: bump de versión, deploy, generación de sprites y validación de PocketBase.
+
+## Proceso
+
+El proyecto se desarrolla con Spec-Driven Development: constitución en `specs/constitution/` (misión, stack, roadmap), una spec por fase en `specs/YYYY-MM-DD-nombre/` (requirements, plan, validation, state) y cambios registrados en `CHANGELOG.md`.
+
+## Accesibilidad
+
+La UI apunta a WCAG 2.2 AA: foco visible, diálogos con focus trap, `prefers-reduced-motion` desactiva animaciones ambientales y el modo de alto contraste remapea los tokens de color.
+
+## Licencia
+
+GPL-3.0-only. Ver `LICENSE`.
+
+Basado en el ejercicio `mysterious-organism`: la lógica de mutación y selección de ADN es el motor del gameplay, no un script de consola.

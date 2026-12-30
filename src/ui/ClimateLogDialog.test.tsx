@@ -90,7 +90,7 @@ describe("ClimateLogsButton + ClimateLogsList", () => {
     let opened = 0;
     render(<ClimateLogsButton className="x" onClick={() => opened++} />);
     const button = screen.getByTestId("climate-logs-toggle");
-    expect(button).toHaveTextContent("Bitácoras (2/4)");
+    expect(button).toHaveTextContent("Bitácoras (2/6)");
     fireEvent.click(button);
     expect(opened).toBe(1);
   });
@@ -139,6 +139,8 @@ describe("readLogs persistence (REQ-049)", () => {
       "acidificacion",
       "arrecifes",
       "calor-oxigeno",
+      "adn-atcg",
+      "avisos",
     ]);
     expect(unreadLogs([], ["vents"])).toEqual([]);
   });

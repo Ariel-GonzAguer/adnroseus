@@ -1,5 +1,5 @@
 /**
- * Collectible climate field logs (Phase 11): four entries with real, cited
+ * Collectible climate field logs (Phase 11): six entries with real, cited
  * figures. Tone rule: climate is context, never a villain and never the
  * player's fault. Everything ships in the bundle (no runtime fetch), so the
  * game stays fully offline.
@@ -27,7 +27,7 @@ export interface ClimateLog {
   data: readonly ClimateDatum[];
 }
 
-/** The four thematic field logs (one per topic of REQ-049). */
+/** The six thematic field logs (REQ-049 topics plus REQ-054). */
 export const CLIMATE_LOGS: readonly ClimateLog[] = [
   {
     id: "acidificacion",
@@ -81,6 +81,34 @@ export const CLIMATE_LOGS: readonly ClimateLog[] = [
       { label: "Descubrimiento", value: "1977" },
       { label: "Profundidad", value: "~2500 m" },
       { label: "Fluidos", value: ">400 °C" },
+    ],
+  },
+  {
+    id: "adn-atcg",
+    title: "Las letras del ADN",
+    body: "El ADN se escribe con cuatro bases: adenina (A), timina (T), citosina (C) y guanina (G). Se emparejan A con T y C con G. El genoma de sanguis roseus tiene 15 bases: cada mutación cambia cómo combate.",
+    source: {
+      name: "NHGRI",
+      url: "https://www.genome.gov/about-genomics/fact-sheets/Deoxyribonucleic-Acid-Fact-Sheet",
+    },
+    data: [
+      { label: "Bases del ADN", value: "4 (A, T, C, G)" },
+      { label: "Pares complementarios", value: "2 (A-T, C-G)" },
+      { label: "Genoma de S. roseus", value: "15 bases" },
+    ],
+  },
+  {
+    id: "avisos",
+    title: "Avisos a tiempo",
+    body: "Los científicos de Exxon ya proyectaban el calentamiento en 1977, con acierto; en público la empresa sembró dudas por décadas. Hubo avisos a los gobiernos, pero no eran prioridad frente a las ganancias.",
+    source: {
+      name: "Science (Supran et al., 2022)",
+      url: "https://www.science.org/doi/10.1126/science.abk0063",
+    },
+    data: [
+      { label: "Proyecciones internas", value: "1977-2003" },
+      { label: "Acierto", value: "63-83%" },
+      { label: "Ritmo proyectado", value: "~0.20 °C/década" },
     ],
   },
 ];
