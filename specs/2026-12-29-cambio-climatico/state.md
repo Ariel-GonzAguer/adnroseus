@@ -1,16 +1,18 @@
 ---
-state: implemented
+state: merged
 feature: cambio-climatico
 branch:
 base: main
-updated: 2026-12-29
+updated: 2026-12-30
 blockers: []
 ---
 
 # Estado — Cambio climático en el juego
 
 - Fase del roadmap: Phase 11.
-- TASK-047..051 implementados (19/19). Listo para validación.
+- TASK-047..053 implementados (25/25). VAL-055..061 en PASS con evidencia.
+- Validación corrida directamente por el orquestador (Ariel pidió validar sin subagentes).
+- Fase cerrada en main (0.9.0).
 
 ## Decisiones aprobadas
 
@@ -22,10 +24,14 @@ blockers: []
 - 2026-12-29: desvío registrado: nano banana sigue sin API key válida; `field-log.png` se
   generó de forma procedural y determinista con `scripts/generate-field-log.mjs` (mismo
   pipeline que los sprites de Phase 10).
+- 2026-12-29: REQ-052 (contador de gatos encontrados) aprobado por change control.
+- 2026-12-30: REQ-053 (giro táctil en móvil) aprobado por change control.
+- 2026-12-30: validación de VAL-055..061 hecha directamente por el orquestador a pedido de
+  Ariel (sin subagente validador). Resultados PASS con evidencia en validation.md.
 
 ## Próximos pasos
 
-- Validación de VAL-055..059 y cierre de la fase.
+- Changelog y merge de la fase (confirmar versión: 0.8.1 staged por Ariel vs 0.9.0).
 
 ## Notas de implementación
 
@@ -41,3 +47,8 @@ blockers: []
 - Copy: `climateCopy.ts` con gancho de landing y frase de game over por banda de estrés.
 - `sw.js` en `adn-shell-v6` con `field-log.png`; el test de manifest/SW de Phase 10 se
   actualizó de v5 a v6 (mismo patrón que el bump anterior).
+- Gatos: `src/services/catCounter.ts` + hook `rememberCatRescued()` en `updateCat`;
+  contador "Gatos encontrados: N" en StartMenu.
+- Touch-look: `src/game/touchInput.ts` (`lookDx`, `TOUCH_LOOK_SCALE = 3.6`,
+  `addLookDelta`/`consumeLookDelta`), zona de giro en `TouchControls.tsx` (mitad derecha,
+  `touch-action: none`, un pointer a la vez) y suma en `handleInput` de `engine.ts`.

@@ -39,3 +39,9 @@
 - [x] 52.1. `src/services/catCounter.ts` con `loadCatsRescued`/`saveCatsRescued`/`rememberCatRescued`; tests de round-trip, sanitización y degradación silenciosa.
 - [x] 52.2. Hook en el engine: al recoger el gato, `rememberCatRescued()` junto al `heal` existente.
 - [x] 52.3. Menú principal: "Gatos encontrados: N" (`data-testid="cats-counter"`) leído de localStorage; test con 0 y con valor persistido.
+
+## TASK-053 (REQ-053): Giro táctil en móvil (change control)
+
+- [x] 53.1. `src/game/touchInput.ts`: `lookDx` en `externalInput`, `TOUCH_LOOK_SCALE`, `addLookDelta`/`consumeLookDelta` (consume por frame) y reset; tests de acumulación, signo, consumo único y swipe de ~180°.
+- [x] 53.2. `TouchControls.tsx`: zona de giro en la mitad derecha (`aria-label="Zona de giro"`, `touch-action: none`, captura del pointer, un solo pointer a la vez) que convive con joystick y FIRE; tests de UI (delta horizontal, ignora vertical, soltar, segundo pointer).
+- [x] 53.3. `engine.ts` `handleInput`: suma `consumeLookDelta()` al `movementX` del mouse antes de `nextDir`; typecheck/test/lint/format/build en 0; verificación en vivo con viewport móvil (drag de 140 px giró la vista).

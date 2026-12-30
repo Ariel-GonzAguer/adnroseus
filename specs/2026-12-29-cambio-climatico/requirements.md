@@ -21,10 +21,10 @@ oleada: al restaurar una partida guardada se recalcula sin agregar campos a `run
 
 **Acceptance criteria**:
 
-- [ ] `oceanStress(1)` devuelve `level 0`, `ph 8.1`, `tempAnomaly 0`; `oceanStress(MAX_STRESS_WAVE)` y las oleadas mayores devuelven `level 1` (monótona no decreciente, 0..1) (test unitario con 1..15).
-- [ ] `oceanStress` es determinista y pura (sin estado global ni `Math.random`).
-- [ ] El HUD muestra `pH` y anomalía (`+x.x °C`) con `data-testid`, texto legible y contraste AA; no depende solo del color.
-- [ ] `restore()` de una partida guardada de oleada N produce el mismo medidor que jugar hasta N (test).
+- [x] `oceanStress(1)` devuelve `level 0`, `ph 8.1`, `tempAnomaly 0`; `oceanStress(MAX_STRESS_WAVE)` y las oleadas mayores devuelven `level 1` (monótona no decreciente, 0..1) (test unitario con 1..15).
+- [x] `oceanStress` es determinista y pura (sin estado global ni `Math.random`).
+- [x] El HUD muestra `pH` y anomalía (`+x.x °C`) con `data-testid`, texto legible y contraste AA; no depende solo del color.
+- [x] `restore()` de una partida guardada de oleada N produce el mismo medidor que jugar hasta N (test).
 
 ### REQ-048 — El estrés climático acelera la mutación
 
@@ -36,10 +36,10 @@ bajas no cambian: el arranque del juego se siente igual.
 
 **Acceptance criteria**:
 
-- [ ] `stressMutations(1) === 0` y `stressMutations(2) === 0`; nunca decrece con la oleada; tiene tope explícito `MAX_STRESS_MUTATIONS` (test unitario 1..15).
-- [ ] `spawnWave()` aplica `stressMutations(wave)` mutaciones a cada organismo nuevo y re-deriva stats (`stats.life` igual a `deriveStats(dna).life`; `mutations === stressMutations(wave)`) (test).
-- [ ] `damageOrganism` sigue mutando exactamente 1 vez por disparo sobreviviente sin importar la oleada (test de regresión).
-- [ ] El HUD o la línea de oleada comunica que la mutación se acelera (texto corto, sin culpar al jugador).
+- [x] `stressMutations(1) === 0` y `stressMutations(2) === 0`; nunca decrece con la oleada; tiene tope explícito `MAX_STRESS_MUTATIONS` (test unitario 1..15).
+- [x] `spawnWave()` aplica `stressMutations(wave)` mutaciones a cada organismo nuevo y re-deriva stats (`stats.life` igual a `deriveStats(dna).life`; `mutations === stressMutations(wave)`) (test).
+- [x] `damageOrganism` sigue mutando exactamente 1 vez por disparo sobreviviente sin importar la oleada (test de regresión).
+- [x] El HUD o la línea de oleada comunica que la mutación se acelera (texto corto, sin culpar al jugador).
 
 ### REQ-049 — Bitácoras de campo coleccionables con datos y fuentes
 
@@ -56,11 +56,11 @@ el juego sigue sin errores.
 
 **Acceptance criteria**:
 
-- [ ] Módulo con >= 4 entradas; cada una con `title`, `body` <= 220 caracteres, `source.name`, `source.url` (https), y `data` numérico/citable (tests de estructura y longitudes).
-- [ ] Función pura `pickupSpots(logs, map, random)` (o equivalente) devuelve celdas caminables válidas y sin repetir; test con `buildLabMap()`.
-- [ ] Recoger una bitácora la marca como leída (store + localStorage), muestra un diálogo con su body y su fuente como link accesible; el diálogo atrapa foco y se cierra con Escape (tests de UI estilo `hud.test.tsx`).
-- [ ] Si el módulo de bitácoras viene vacío o el almacenamiento falla, el juego arranca y juega normal (test).
-- [ ] Sin fetch en runtime: todos los datos y URLs viajan en el bundle; offline sigue funcionando.
+- [x] Módulo con >= 4 entradas; cada una con `title`, `body` <= 220 caracteres, `source.name`, `source.url` (https), y `data` numérico/citable (tests de estructura y longitudes).
+- [x] Función pura `pickupSpots(logs, map, random)` (o equivalente) devuelve celdas caminables válidas y sin repetir; test con `buildLabMap()`.
+- [x] Recoger una bitácora la marca como leída (store + localStorage), muestra un diálogo con su body y su fuente como link accesible; el diálogo atrapa foco y se cierra con Escape (tests de UI estilo `hud.test.tsx`).
+- [x] Si el módulo de bitácoras viene vacío o el almacenamiento falla, el juego arranca y juega normal (test).
+- [x] Sin fetch en runtime: todos los datos y URLs viajan en el bundle; offline sigue funcionando.
 
 ### REQ-050 — Copy narrativo en landing y game over
 
@@ -71,9 +71,9 @@ predicador ni culpabilizador, y nunca sugiere que disparar "soluciona el clima".
 
 **Acceptance criteria**:
 
-- [ ] `StartMenu` incluye el gancho "El océano se calienta. Algo despierta." con contraste AA y sin romper ARIA/focus (test).
-- [ ] `GameOverMenu` muestra una frase de contexto según la oleada (test con 2 oleadas distintas).
-- [ ] Ningún texto del módulo de copy contiene imperativos morales o culpa ("tú", "deberías", "salva el planeta") (test de lista negra).
+- [x] `StartMenu` incluye el gancho "El océano se calienta. Algo despierta." con contraste AA y sin romper ARIA/focus (test).
+- [x] `GameOverMenu` muestra una frase de contexto según la oleada (test con 2 oleadas distintas).
+- [x] Ningún texto del módulo de copy contiene imperativos morales o culpa ("tú", "deberías", "salva el planeta") (test de lista negra).
 
 ### REQ-051 — Accesibilidad, coherencia y calidad global
 
@@ -85,10 +85,10 @@ typecheck, el lint, el format y el build quedan en 0.
 
 **Acceptance criteria**:
 
-- [ ] Test: con `reduceMotion` y `highContrast` el HUD/diálogo de bitácoras conservan contraste AA y no animan.
-- [ ] `npm run typecheck`, `npm run test`, `npm run lint`, `npm run format` y `npm run build` en 0.
-- [ ] El render no agrega draw calls por frame (test con ctx espía: mismo conteo que antes de la fase).
-- [ ] `runs`/leaderboard siguen guardando/restaurando sin campos nuevos obligatorios (tests existentes en verde).
+- [x] Test: con `reduceMotion` y `highContrast` el HUD/diálogo de bitácoras conservan contraste AA y no animan.
+- [x] `npm run typecheck`, `npm run test`, `npm run lint`, `npm run format` y `npm run build` en 0.
+- [x] El render no agrega draw calls por frame (test con ctx espía: mismo conteo que antes de la fase).
+- [x] `runs`/leaderboard siguen guardando/restaurando sin campos nuevos obligatorios (tests existentes en verde).
 
 ### REQ-052 — Contador de gatos encontrados (agregado por change control)
 
@@ -100,10 +100,25 @@ PocketBase ni viaja en `runs`/scores.
 
 **Acceptance criteria**:
 
-- [ ] Servicio puro `loadCatsRescued`/`saveCatsRescued`/`rememberCatRescued` con round-trip y sanitización de valores inválidos (test).
-- [ ] El contador degrada en silencio si localStorage falla: el juego sigue corriendo (test).
-- [ ] Recoger el gato en el engine suma exactamente 1 al contador persistente (hook en `updateCat`, junto a `heal`).
-- [ ] El menú principal muestra "Gatos encontrados: N" (`data-testid="cats-counter"`) con el valor persistido, y N = 0 en un navegador nuevo (test).
+- [x] Servicio puro `loadCatsRescued`/`saveCatsRescued`/`rememberCatRescued` con round-trip y sanitización de valores inválidos (test).
+- [x] El contador degrada en silencio si localStorage falla: el juego sigue corriendo (test).
+- [x] Recoger el gato en el engine suma exactamente 1 al contador persistente (hook en `updateCat`, junto a `heal`).
+- [x] El menú principal muestra "Gatos encontrados: N" (`data-testid="cats-counter"`) con el valor persistido, y N = 0 en un navegador nuevo (test).
+
+### REQ-053 — Giro táctil en móvil (agregado por change control)
+
+En dispositivos táctiles el juego debe permitir girar la cámara: hoy solo existen joystick de
+movimiento y botón de disparo, y el giro depende del mouse (`movementX` con pointer lock), así
+que en móvil no se puede apuntar. Arrastrar horizontalmente en la mitad derecha de la pantalla
+(patrón estándar de FPS móvil) gira la cámara, conviviendo con joystick y disparo simultáneos
+(multi-touch) y respetando la sensibilidad de ajustes igual que el mouse.
+
+**Acceptance criteria**:
+
+- [x] `externalInput` incluye `lookDx` acumulado en unidades de px de mouse (`drag px × TOUCH_LOOK_SCALE`) con `addLookDelta`/`consumeLookDelta` (consume una vez por frame) y `resetExternalInput` lo pone en 0 (test).
+- [x] `TouchControls` renderiza una zona de giro en la mitad derecha con `aria-label="Zona de giro"`, `touch-action: none`, captura del pointer y un solo pointer de giro a la vez; el drag horizontal acumula delta y el vertical se ignora; soltar deja de acumular (tests de UI).
+- [x] `handleInput` del engine suma `consumeLookDelta()` al `movementX` del mouse y pasa el total a `nextDir`, así la sensibilidad de ajustes escala mouse y touch por igual (unit test de `consumeLookDelta` + `nextDir`).
+- [x] Un swipe de borde a borde (~390 px) gira ~180° con la sensibilidad base (test).
 
 ## Assumptions
 
@@ -145,6 +160,19 @@ Decisiones de implementación cerradas en el clarification gate (2026-12-29, 0 b
   como popovers accesibles (dialog con focus trap, Escape y botón Cerrar) desde sus botones;
   el menú pasa a columna única alineada a la izquierda en desktop (`wide` lg:max-w-2xl) con
   título grande. Tests de menú actualizados en consecuencia.
+- 2026-12-29: ajustes de gameplay/UX aprobados por Ariel en conversación (no agregan REQ):
+  cono de disparo más cerrado (`SHOT_CONE_FOV_RATIO = 6`, ±10° con FOV 60°) y alcance
+  `SHOT_RANGE = 12` (antes ±20° y 14 celdas); el teclado Phaser solo captura en partida
+  (`keyboardEnabled(phase, readingLog)`) para no comerse WASD al escribir el nombre en game
+  over; el formulario de envío de score desaparece tras la confirmación (antes quedaba
+  deshabilitado) y reaparece como reintento si falla. Tests de `engine` y `menus`
+  actualizados.
+- 2026-12-30: REQ-053 (giro táctil en móvil) agregado por change control a pedido de Ariel
+  ("en móvil no hay cómo girar, hay que arreglar eso"), aprobado al anotar el pedido para
+  arrancar el día siguiente. Alcance: `src/game/touchInput.ts` (`lookDx` + `addLookDelta`/
+  `consumeLookDelta` + `TOUCH_LOOK_SCALE`), zona de giro en `TouchControls.tsx` (mitad
+  derecha, multi-touch con joystick y FIRE) y suma en `handleInput` de `engine.ts`. No
+  afecta a REQ-047..052 ni a sus VALs.
 
 ## Decisions
 

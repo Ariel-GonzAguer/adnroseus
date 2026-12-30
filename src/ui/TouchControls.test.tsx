@@ -1,7 +1,12 @@
 import { render, screen, fireEvent } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { TouchControls } from "./TouchControls";
-import { externalInput, resetExternalInput } from "../game/touchInput";
+import {
+  consumeLookDelta,
+  externalInput,
+  resetExternalInput,
+  TOUCH_LOOK_SCALE,
+} from "../game/touchInput";
 
 /** Stubs matchMedia as a coarse pointer (touch device). */
 function stubCoarsePointer(coarse: boolean) {
@@ -58,5 +63,43 @@ describe("TouchControls", () => {
     expect(externalInput.fire).toBe(true);
     fireEvent.pointerUp(fire, { pointerId: 2 });
     expect(externalInput.fire).toBe(false);
+  });
+
+  it("dragging the look zone accumulates horizontal look delta", () => {
+    stubCoarsePointer(true);
+    render(<TouchControls />);
+    const look = screen.getByLabelText("Zona de giro");
+    fireEvent.pointerDown(look, { pointerId: 1, clientX: 300, clientY: 200 });
+    fireEvent.pointerMove(look, { pointerId: 1, clientX: 330, clientY: 220 });
+    fireEvent.pointerMove(look, { pointerId: 1, clientX: 340, clientY: 260 });
+    // 40px total horizontal drag; vertical movement is ignored.
+    expect(consumeLookDelta()).toBeCloseTo(40 * TOUCH_LOOK_SCALE, 6);
+  });
+
+  it("stops accumulating look after pointer up", () => {
+    stubCoarsePointer(true);
+    render(<TouchControls />);
+    const look = screen.getByLabelText("Zona de giro");
+    fireEvent.pointerDown(look, { pointerId: 1, clientX: 300, clientY: 200 });
+    fireEvent.pointerUp(look, { pointerId: 1 });
+    fireEvent.pointerMove(look, { pointerId: 1, clientX: 380, clientY: 200 });
+    expect(consumeLookDelta()).toBe(0);
+  });
+
+  it("ignores a second pointer while one look drag is active", () => {
+    stubCoarsePointer(true);
+    // jsdom only models pointerId 1 as an active pointer for setPointerCapture.
+    const capture = vi
+      .spyOn(HTMLElement.prototype, "setPointerCapture")
+      .mockImplementation(() => {});
+    render(<TouchControls />);
+    const look = screen.getByLabelText("Zona de giro");
+    fireEvent.pointerDown(look, { pointerId: 5, clientX: 300, clientY: 200 });
+    fireEvent.pointerDown(look, { pointerId: 6, clientX: 500, clientY: 400 });
+    fireEvent.pointerMove(look, { pointerId: 6, clientX: 600, clientY: 400 });
+    expect(consumeLookDelta()).toBe(0); // second pointer ignored
+    fireEvent.pointerMove(look, { pointerId: 5, clientX: 320, clientY: 200 });
+    expect(consumeLookDelta()).toBeCloseTo(20 * TOUCH_LOOK_SCALE, 6);
+    capture.mockRestore();
   });
 });

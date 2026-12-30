@@ -64,6 +64,19 @@ describe("ClimateLogDialog", () => {
     expect(useClimateStore.getState().openLogId).toBeNull();
     expect(useGameStore.getState().readingLog).toBe(false);
   });
+
+  it("traps Tab focus inside the pickup dialog (last wraps to first)", () => {
+    useClimateStore.setState({ openLogId: "vents" });
+    render(<ClimateLogDialog />);
+    const dialog = screen.getByRole("dialog");
+    const focusables = [...dialog.querySelectorAll<HTMLElement>("a[href], button")];
+    expect(focusables.length).toBeGreaterThan(1);
+    // Opening the dialog already moved focus to the first focusable element.
+    expect(document.activeElement).toBe(focusables[0]);
+    focusables[focusables.length - 1].focus(); // "Seguir"
+    fireEvent.keyDown(document.activeElement!, { key: "Tab" });
+    expect(document.activeElement).toBe(focusables[0]);
+  });
 });
 
 describe("ClimateLogsButton + ClimateLogsList", () => {

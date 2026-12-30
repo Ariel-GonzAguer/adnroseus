@@ -5,6 +5,7 @@
  */
 import { useEffect, useRef, useState } from "react";
 import {
+  addLookDelta,
   externalInput,
   isTouchDevice,
   joystickVector,
@@ -27,6 +28,7 @@ export function TouchControls() {
   const originRef = useRef<{ x: number; y: number } | null>(null);
   const knobRef = useRef<HTMLDivElement>(null);
   const stickRef = useRef<HTMLDivElement>(null);
+  const lookRef = useRef<{ pointerId: number; lastX: number } | null>(null);
 
   // Never leave stale input behind when the controls unmount.
   useEffect(() => {
@@ -66,11 +68,41 @@ export function TouchControls() {
     externalInput.fire = value;
   }
 
+  /** Starts the look drag: remembers the pointer and its last x position. */
+  function onLookDown(e: React.PointerEvent<HTMLDivElement>) {
+    if (lookRef.current) return; // one look pointer at a time
+    e.currentTarget.setPointerCapture(e.pointerId);
+    lookRef.current = { pointerId: e.pointerId, lastX: e.clientX };
+  }
+
+  /** Accumulates horizontal drag as look delta while the pointer moves. */
+  function onLookMove(e: React.PointerEvent<HTMLDivElement>) {
+    const look = lookRef.current;
+    if (!look || look.pointerId !== e.pointerId) return;
+    addLookDelta(e.clientX - look.lastX);
+    look.lastX = e.clientX;
+  }
+
+  /** Ends the look drag (pointer up or cancelled). */
+  function onLookUp(e: React.PointerEvent<HTMLDivElement>) {
+    if (lookRef.current?.pointerId === e.pointerId) lookRef.current = null;
+  }
+
   return (
     <div
       className="pointer-events-none absolute inset-0 z-10 select-none"
       style={{ touchAction: "none" }}
     >
+      <div
+        aria-label="Zona de giro"
+        role="group"
+        className="pointer-events-auto absolute top-0 right-0 h-full w-1/2"
+        style={{ touchAction: "none" }}
+        onPointerDown={onLookDown}
+        onPointerMove={onLookMove}
+        onPointerUp={onLookUp}
+        onPointerCancel={onLookUp}
+      />
       <div
         ref={stickRef}
         aria-label="Joystick de movimiento"

@@ -23,7 +23,7 @@ import { CLIMATE_LOGS } from "../content/climateLogs";
 import { unreadLogs } from "../services/readLogs";
 import { rememberCatRescued } from "../services/catCounter";
 import { useClimateStore } from "../stores/climateStore";
-import { externalInput } from "./touchInput";
+import { consumeLookDelta, externalInput } from "./touchInput";
 
 /** Player field of view. */
 export const FOV = Math.PI / 3;
@@ -372,7 +372,10 @@ export class GameScene extends Phaser.Scene {
     const mx = this.input.activePointer.movementX ?? 0;
     if (mx !== 0) this.input.activePointer.movementX = 0; // consume: no repeats
 
-    this.player.dir = nextDir(this.player.dir, k.LEFT.isDown, k.RIGHT.isDown, mx, sens, dt);
+    // Touch look: drag on the right half, already in mouse-pixel units.
+    const lookDx = mx + consumeLookDelta();
+
+    this.player.dir = nextDir(this.player.dir, k.LEFT.isDown, k.RIGHT.isDown, lookDx, sens, dt);
 
     // Clamp the combined vector to length 1 (no diagonal speed-up).
     const len = Math.hypot(forward, strafe);

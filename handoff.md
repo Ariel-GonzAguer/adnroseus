@@ -2,12 +2,12 @@
 
 ## Metadata
 
-- Updated (UTC): 2026-12-30 (re-verificado al cerrar el día)
-- Author: sdd-dl orquestador (OpenCode, GLM 5.3 Flash)
+- Updated (UTC): 2026-12-30 (cierre de release 0.9.0 commiteado en `main`)
+- Author: sdd-dl orquestador (OpenCode)
 - Project directory: C:\Users\arieg\OneDrive\Escritorio\Ariel\projects\2026-proyectos\experimental-y-otros\adn
-- Git branch / HEAD: main `35a2782` (feat: implement climate change features, TASK-047..051); detrás: `6f8b1a2` (climate core), `e8d5e11` (fix topes), `fe58ee9` (release 0.8.0), `d75eff1` (feat phase 10). Auto-committer activo: verificar `git log` al retomar.
-- Working tree sin commitear (la última tanda: popovers, REQ-052, fixes de disparo/teclado/botón, copy "encontrados"): `M src/game/{engine,engine.test,organism}.ts`, `M src/ui/{menus,menus.test,ClimateLogDialog,ClimateLogDialog.test}.tsx`, `M specs/2026-12-29-cambio-climatico/{plan,requirements,validation}.md`, `M handoff.md`, `?? src/services/catCounter.ts` y `catCounter.test.ts`. Suite en verde con exactamente este estado.
-- Status: IN_PROGRESS (parada del día a pedido de Ariel)
+- Git branch / HEAD: main, último commit `chore(release): 0.9.0` (el SHA cambió por enmiendas de este handoff: usar `git log -1`); detrás: `c8ea39e` (REQ-052), `35a2782` (climate TASK-047..051), `6f8b1a2` (climate core), `e8d5e11` (fix topes), `fe58ee9` (release 0.8.0), `d75eff1` (feat phase 10). Auto-committer activo: puede haber commits más nuevos que los listados aquí; verificar `git log` al retomar.
+- Working tree limpio. El commit `chore(release): 0.9.0` incluye: `CHANGELOG.md` (sección 0.9.0 + marcador en `c8ea39e`), `package.json` y `src/constants/version.ts` (0.9.0), `specs/constitution/roadmap.md` (Phase 11 marcada), `specs/2026-12-29-cambio-climatico/{requirements,plan,validation,state}.md` (state merged), `handoff.md`, y REQ-053 touch-look (`src/game/touchInput.ts` + `.test.ts`, `src/ui/TouchControls.tsx` + `.test.tsx`, `src/game/engine.ts`, `src/ui/ClimateLogDialog.test.tsx`). Checks en verde antes del commit: typecheck, lint, format:check, build y 362/362 tests.
+- Status: RELEASED_LOCAL (0.9.0 commiteado en main; faltan tag `v0.9.0`, push y deploy)
 
 ## Original objective
 
@@ -21,17 +21,25 @@ confirmación).
 
 ## Current state
 
-- Phase 11 `implemented` con REQ-047..052: TASK-047..052 completos (22/22
-  checkboxes), VAL-055..060 con checks aún sin marcar, Results NOT EXECUTED.
-  0 bloqueantes, trazabilidad limpia (REQ-052 agregado por change control,
-  aprobado por Ariel, registrado en el change log de requirements.md).
+- Phase 11 `validated` con REQ-047..053: TASK-047..053 completos (25/25
+  checkboxes), VAL-055..061 en PASS con evidencia (7/7), acceptance criteria
+  REQ-047..053 marcados. 0 bloqueantes, trazabilidad limpia (REQ-052 y REQ-053
+  agregados por change control, aprobados por Ariel, registrados en el change
+  log de requirements.md). Validación corrida directamente por el orquestador
+  a pedido de Ariel (sin subagente). Quedan 2 manual checks (verificación humana)
+  sin marcar en validation.md.
+- Fix del día: giro táctil en móvil (REQ-053) implementado y verificado en vivo
+  con viewport 390x844 (drag horizontal de 140 px en la mitad derecha giró la vista).
 - Menú principal rehecho: columna única alineada a la izquierda en desktop
   (`Dialog wide` = lg:max-w-2xl, título lg:text-5xl); leaderboard y bitácoras
   se abren como popovers accesibles (Dialog con focus trap, Escape y Cerrar,
   componente `MenuPopover`); contador "Gatos encontrados: N" visible.
 - Fixes de gameplay/UX aplicados y verificados.
-- Pendiente: validación de VAL-055..060 (Ariel definirá quién la corre),
-  changelog 0.9.0, commit de cierre, roadmap marcado, deploy.
+- Release 0.9.0 preparada (versión confirmada por Ariel): bump en `package.json`
+  y `src/constants/version.ts`, `CHANGELOG.md` con la sección 0.9.0 y marcador
+  en `c8ea39e`, Phase 11 marcada en `specs/constitution/roadmap.md`,
+  `state.md` en `merged`. Falta el commit de cierre (requiere aprobación),
+  tag `v0.9.0` y deploy.
 
 ## Decisions and constraints
 
@@ -77,6 +85,15 @@ confirmación).
 - `src/game/pickup.ts` + test: `pickupSpots` sin reemplazo + `LOG_PICKUP_RADIUS`.
 - `src/services/readLogs.ts` + uso: persistencia de bitácoras con fallback.
 - `src/services/catCounter.ts` + test (REQ-052): contador de gatos encontrados.
+- `src/game/touchInput.ts` + test (REQ-053): `lookDx` en `externalInput`,
+  `TOUCH_LOOK_SCALE = 3.6`, `addLookDelta`/`consumeLookDelta` (consume por
+  frame) y reset; swipe de borde a borde ≈ 180°.
+- `src/ui/TouchControls.tsx` + test (REQ-053): zona de giro en la mitad derecha
+  (`aria-label="Zona de giro"`, `touch-action: none`, captura del pointer, un
+  solo pointer a la vez, delta horizontal, vertical ignorado), convive con
+  joystick y FIRE.
+- `src/game/engine.ts`: `consumeLookDelta()` sumado al `movementX` del mouse en
+  `handleInput` antes de `nextDir`.
 - `src/stores/climateStore.ts`: readIds/openLogId con hidratación.
 - `src/ui/ClimateLogDialog.tsx` + test: overlay de pickup + `ClimateLogsButton`
   y `ClimateLogsList` (el panel `<details>` se eliminó a favor de popovers).
@@ -90,8 +107,12 @@ confirmación).
   `public/sw.js` en `adn-shell-v6`; test de manifest/SW actualizado a v6. Nota del
   script: `ctx.roundRect` (Path2D no existe en Node/@napi-rs) y
   `canvas.toBuffer("image/png")` (no `encode`).
-- `specs/2026-12-29-cambio-climatico/`: REQ-052 + TASK-052 + VAL-060 agregados
-  (change log con aprobación de Ariel), plan 22/22, state `implemented`.
+- `src/ui/ClimateLogDialog.test.tsx`: test de focus trap (Tab del último vuelve
+  al primero) para el diálogo de bitácoras.
+- `specs/2026-12-29-cambio-climatico/`: REQ-052 + TASK-052 + VAL-060 y
+  REQ-053 + TASK-053 + VAL-061 agregados (change log con aprobación de Ariel),
+  plan 25/25, acceptance criteria REQ-047..053 marcados, VAL-055..061 en PASS
+  con evidencia, state `validated`.
 
 ### Environment or external systems
 
@@ -101,36 +122,44 @@ confirmación).
 
 ## Verification
 
-| Check                                          | Result       | Evidence                                                                                                                                                                                                      |
-| ---------------------------------------------- | ------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `pnpm vitest run`                              | PASS         | 354/354 en 33 archivos (última corrida del día)                                                                                                                                                               |
-| `pnpm typecheck` / `lint` / `format` / `build` | PASS         | los 4 exit 0 (built in 908ms)                                                                                                                                                                                 |
-| Partida real (Chrome DevTools MCP 1600x900)    | PASS         | HUD "pH 8.1 · +0.0 °C" en Wave 1; al agarrar el gato el contador pasó a "Gatos encontrados: 1" (persistido)                                                                                                   |
-| Menú en partida real                           | PASS         | leaderboard y bitácoras NO visibles por defecto; botón Leaderboard abre popover ("Top local" + Cerrar); botones: Start, Ajustes, Leaderboard, Bitácoras (n/4); columna izquierda en desktop con título grande |
-| Popovers accesibles                            | PASS         | tests: focus trap implícito por Dialog, Escape cierra logs-popover, Cerrar cierra leaderboard                                                                                                                 |
-| Cono de disparo                                | PASS         | tests: 15° fuera → miss, 8° → hit, 13 celdas → out of range; tests previos de pared/cono siguen                                                                                                               |
-| Teclado vs input                               | PASS         | `keyboardEnabled` unit test (playing true; gameOver/paused/menu/readingLog false); wiring con resetKeys                                                                                                       |
-| Botón Enviar score                             | PASS         | test: tras `sent` no existe ni botón ni input; tras `failed` vuelve y reintenta                                                                                                                               |
-| `status.js`                                    | PASS         | Feature cambio-climatico, state implemented, 22/22 tareas, 0 bloqueantes, exit 0 sin inconsistencias (re-verificado al cerrar)                                                                                |
-| `trace.js 2026-12-29-cambio-climatico`         | PASS         | REQ-047..052 → TASK → VAL completos, sin issues                                                                                                                                                               |
-| Validación de la feature                       | NOT EXECUTED | VAL-055..060 pendientes (Ariel define quién corre la validación)                                                                                                                                              |
+| Check                                          | Result | Evidence                                                                                                                                                                                                      |
+| ---------------------------------------------- | ------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `pnpm vitest run`                              | PASS   | 362/362 en 33 archivos (incluye touch-look y focus trap del diálogo)                                                                                                                                          |
+| `pnpm typecheck` / `lint` / `format` / `build` | PASS   | los 4 exit 0                                                                                                                                                                                                  |
+| Partida real (Chrome DevTools MCP 1600x900)    | PASS   | HUD "pH 8.1 · +0.0 °C" en Wave 1; al agarrar el gato el contador pasó a "Gatos encontrados: 1" (persistido)                                                                                                   |
+| Giro táctil en vivo (viewport 390x844)         | PASS   | zona de giro presente (195x844, mitad derecha); drag real de 140 px con PointerEvent giró la vista (capturas antes/después)                                                                                   |
+| Menú en partida real                           | PASS   | leaderboard y bitácoras NO visibles por defecto; botón Leaderboard abre popover ("Top local" + Cerrar); botones: Start, Ajustes, Leaderboard, Bitácoras (n/4); columna izquierda en desktop con título grande |
+| Popovers accesibles                            | PASS   | tests: focus trap implícito por Dialog, Escape cierra logs-popover, Cerrar cierra leaderboard                                                                                                                 |
+| Cono de disparo                                | PASS   | tests: 15° fuera → miss, 8° → hit, 13 celdas → out of range; tests previos de pared/cono siguen                                                                                                               |
+| Teclado vs input                               | PASS   | `keyboardEnabled` unit test (playing true; gameOver/paused/menu/readingLog false); wiring con resetKeys                                                                                                       |
+| Botón Enviar score                             | PASS   | test: tras `sent` no existe ni botón ni input; tras `failed` vuelve y reintenta                                                                                                                               |
+| `status.js`                                    | PASS   | Feature cambio-climatico, state validated, 25/25 tareas, 26/28 checks, 7/7 VAL PASS con evidencia, 0 bloqueantes, exit 0                                                                                      |
+| `trace.js 2026-12-29-cambio-climatico`         | PASS   | REQ-047..053 → TASK → VAL en PASS, acceptance criteria completos, sin issues                                                                                                                                  |
+| Validación de la feature                       | PASS   | VAL-055..061 en PASS con evidencia (ver validation.md); manual checks (partida real avanzada y lectura de bitácora) quedan para Ariel                                                                         |
 
 ## Next steps
 
-1. Validar VAL-055..060 (orquestador con desviación registrada o subagente
-   validator con modelo disponible, a elección de Ariel).
-2. Changelog 0.9.0 (Phase 11 + REQ-052 + fixes del día), aprobación de commit
-   de cierre, roadmap marcado, `state: merged`, deploy de Ariel.
-3. Deuda: re-medir fps en oleada avanzada (Phase 10), captura del game over
+1. **Release 0.9.0 preparada**: versión 0.9.0 en `package.json` y
+   `src/constants/version.ts`, `CHANGELOG.md` con sección 0.9.0, Phase 11
+   marcada en el roadmap, `state.md` en `merged`. Checks en verde.
+2. **Commit de cierre: HECHO** (`chore(release): 0.9.0`, un solo commit con
+   todo, aprobado por Ariel).
+3. Tag `v0.9.0` (patrón de releases previas), push y deploy con
+   `pnpm deploy:netlify` (lo hace Ariel).
+4. Manual checks opcionales (verificación humana): oleada avanzada más difícil
+   por mutaciones y recoger/leer una bitácora en partida real.
+5. Deuda: re-medir fps en oleada avanzada (Phase 10), captura del game over
    con lore, re-correr `scripts/pb-validate.mjs` tras la ventana de rate
    limits para el 11/11 de cortesía.
-4. Balance de disparo: si ±10°/12 celdas se siente apretado o ancho en juego
+6. Balance de disparo: si ±10°/12 celdas se siente apretado o ancho en juego
    real, ajustar `SHOT_CONE_FOV_RATIO` / `SHOT_RANGE` (organism.ts).
 
 ## Risks and blockers
 
-- Ninguno bloqueante. La validación de Phase 11 queda pendiente (decisión de
-  Ariel); el resto del flujo (changelog, merge, deploy) después de eso.
+- Ninguno bloqueante. Release 0.9.0 sin commitear: el commit requiere
+  aprobación explícita de Ariel. No se hizo merge de rama porque el trabajo
+  quedó en `main` (mismo patrón de fases anteriores); push a main solo si Ariel
+  lo pide.
 - Los auto-commits pueden tomar estados intermedios: antes del commit de
   cierre, verificar `git status` y que la suite esté en verde (ahora lo está).
 
@@ -143,10 +172,10 @@ confirmación).
 
 ## References
 
-- `specs/2026-12-29-cambio-climatico/` (requirements con REQ-052, plan, validation con VAL-060, state)
+- `specs/2026-12-29-cambio-climatico/` (requirements con REQ-052/053, plan, validation con VAL-055..061 en PASS, state merged)
 - `specs/2026-12-29-oceano-3d/` (Phase 10, merged)
 - `src/game/climate.ts`, `src/game/organism.ts` (SHOT_RANGE/SHOT_CONE_FOV_RATIO), `src/game/engine.ts` (keyboardEnabled, gato, bitácoras)
 - `src/ui/menus.tsx` (MenuPopover, StartMenu/PauseMenu/GameOverMenu), `src/ui/ClimateLogDialog.tsx`
 - `src/services/catCounter.ts`, `src/services/readLogs.ts`, `src/stores/climateStore.ts`
 - `scripts/generate-field-log.mjs`, `public/sw.js` (adn-shell-v6)
-- `CHANGELOG.md` (0.8.0), `specs/constitution/roadmap.md` (Phase 11 abierta)
+- `CHANGELOG.md` (sección 0.9.0 sin commitear; última release commiteada 0.8.0), `specs/constitution/roadmap.md` (Phase 11 marcada; Phase 6 abierta)

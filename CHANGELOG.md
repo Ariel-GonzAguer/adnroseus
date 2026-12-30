@@ -1,6 +1,34 @@
 # Changelog
 
-<!-- sdd-changelog:last-commit=9724556d2ae309c77916471b9e73dca074113f95 -->
+<!-- sdd-changelog:last-commit=c8ea39e801554743f0a96f26d0174617f0c51d14 -->
+
+## [0.9.0] - 2026-12-30
+
+### Added
+
+- Ocean stress meter (REQ-047, `src/game/climate.ts` + `src/ui/GameCanvas.tsx`): pure `oceanStress(wave)` derives pH (8.1 → 7.7), thermal anomaly (0 → +2.0 °C) and a normalized level that saturates at wave 10, with no new fields in saved runs; the HUD shows `hud-climate` with pH/°C text, an `aria-label` and the AA token shared with the rest of the HUD.
+- Climate-accelerated mutation (REQ-048): `stressMutations(wave)` adds 0 extra mutations on waves 1-2, +1 every two waves up to an explicit cap of 4; `spawnWave()` applies them and re-derives stats, while `damageOrganism` still mutates once per surviving shot. The HUD shows the "Mutación acelerada por oleada" hint from wave 3.
+- Collectible field logs (REQ-049): four entries with real, cited data and https sources (`src/content/climateLogs.ts`), placed once per run in walkable cells (`pickupSpots`) and read in an accessible dialog (focus trap, Escape, source link) that pauses the game; progress persists per browser in localStorage with silent fallback, and found logs are listed in a popover in the start and pause menus. `field-log.png` is generated procedurally (`scripts/generate-field-log.mjs`) and precached in service worker `adn-shell-v6`.
+- Climate narrative copy (REQ-050, `src/content/climateCopy.ts`): landing hook "El océano se calienta. Algo despierta." and a game-over context line per stress band, with a tone blacklist test (no moral imperatives, no guilt).
+- Rescued-cat counter (REQ-052, `src/services/catCounter.ts`): persistent per-browser counter shown in the start menu as "Gatos encontrados: N"; +1 per cat pickup next to the existing heal, silent fallback when storage fails.
+- Touch look on mobile (REQ-053, `src/game/touchInput.ts` + `src/ui/TouchControls.tsx`): dragging horizontally on the right half of the screen rotates the camera (look zone with `touch-action: none`, one pointer at a time, multi-touch with joystick and FIRE); `externalInput.lookDx` is consumed once per frame and scaled to mouse-pixel units so the settings sensitivity applies equally to mouse and touch.
+- Main menu: leaderboard and field logs open as accessible popovers (focus trap, Escape, Cerrar) instead of always-visible panels; single left-aligned column on desktop (`Dialog wide`) with a larger title.
+
+### Changed
+
+- Shot balance: narrower cone (±10° with FOV 60°, `SHOT_CONE_FOV_RATIO = 6`) and range 12 cells (`SHOT_RANGE`).
+- Phaser keyboard is only captured while playing (`keyboardEnabled(phase, readingLog)`), so typing the player name on game over is no longer eaten by WASD.
+- The score submission form disappears once the score is confirmed and comes back as a retry if the request fails.
+
+### Tests
+
+- 362 tests in 33 files (+68): climate helpers (`oceanStress`, `stressMutations`), spawn-wave stress mutations and `damageOrganism` regression, field-log structure/pickup/UI/persistence, climate copy tone, HUD meter/hint/restore, cat counter, touch look (`lookDx` and look zone), focus trap in the log dialog and draw-call budget with a field log. typecheck/lint/format/build all clean.
+
+### Notes
+
+- Phase 11 of the roadmap complete (`specs/2026-12-29-cambio-climatico/`, 7/7 VAL PASS with evidence, 25/25 tasks). REQ-052 (cat counter) and REQ-053 (touch look) were added by change control at Ariel's request; validation ran directly in the orchestrator session without the validator subagent at Ariel's request. Deviation logged: `field-log.png` is procedural (nano-banana still without a valid API key).
+- Manual checks pending (human): advanced-wave difficulty from mutations and picking up/reading a field log in a live run.
+- Open roadmap phase: Phase 6 (intro cinematic).
 
 ## [0.8.0] - 2026-12-29
 

@@ -78,7 +78,7 @@
 
 ## Phase 11 — Cambio climático en el juego
 
-- [ ] Spec SDD propia (`2026-12-29-cambio-climatico`): medidor diegético de estrés oceánico (pH, anomalía térmica) que sube por oleada.
-- [ ] El estrés climático acelera la mutación de los organismos (más mutaciones por oleada, con tope).
-- [ ] Bitácoras de campo coleccionables con datos reales y fuentes citadas (NOAA PMEL, IPCC SR15, etc.).
-- [ ] Copy narrativo en landing y game over; sin tono predicador ni culpar al jugador.
+- [x] Spec SDD propia (`2026-12-29-cambio-climatico`): medidor diegético de estrés oceánico (pH, anomalía térmica) que sube por oleada.
+- [x] El estrés climático acelera la mutación de los organismos (más mutaciones por oleada, con tope).
+- [x] Bitácoras de campo coleccionables con datos reales y fuentes citadas (NOAA PMEL, IPCC SR15, etc.).
+- [x] Copy narrativo en landing y game over; sin tono predicador ni culpar al jugador.

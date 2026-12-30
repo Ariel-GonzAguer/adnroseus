@@ -1,5 +1,13 @@
 import { describe, expect, it } from "vitest";
-import { externalInput, isTouchDevice, joystickVector, resetExternalInput } from "./touchInput";
+import {
+  addLookDelta,
+  consumeLookDelta,
+  externalInput,
+  isTouchDevice,
+  joystickVector,
+  resetExternalInput,
+  TOUCH_LOOK_SCALE,
+} from "./touchInput";
 
 describe("joystickVector", () => {
   it("is zero at the center", () => {
@@ -27,9 +35,40 @@ describe("externalInput", () => {
   it("resets to neutral", () => {
     externalInput.move = { x: 0.7, y: -0.4 };
     externalInput.fire = true;
+    addLookDelta(25);
     resetExternalInput();
     expect(externalInput.move).toEqual({ x: 0, y: 0 });
     expect(externalInput.fire).toBe(false);
+    expect(externalInput.lookDx).toBe(0);
+  });
+});
+
+describe("look delta", () => {
+  it("accumulates drag px scaled to mouse-pixel units", () => {
+    resetExternalInput();
+    addLookDelta(10);
+    addLookDelta(5);
+    expect(externalInput.lookDx).toBeCloseTo(15 * TOUCH_LOOK_SCALE, 6);
+  });
+
+  it("keeps the sign (negative = turn left)", () => {
+    resetExternalInput();
+    addLookDelta(-8);
+    expect(consumeLookDelta()).toBeCloseTo(-8 * TOUCH_LOOK_SCALE, 6);
+  });
+
+  it("consume returns the delta once and clears it", () => {
+    resetExternalInput();
+    addLookDelta(10);
+    expect(consumeLookDelta()).toBeCloseTo(10 * TOUCH_LOOK_SCALE, 6);
+    expect(consumeLookDelta()).toBe(0);
+  });
+
+  it("a full edge-to-edge swipe turns ~180° at base sensitivity", () => {
+    resetExternalInput();
+    addLookDelta(390); // typical phone width
+    const radians = consumeLookDelta() * 0.0022; // MOUSE_SENSITIVITY
+    expect(radians).toBeCloseTo(Math.PI, 0);
   });
 });
 
