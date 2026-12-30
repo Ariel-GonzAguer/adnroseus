@@ -45,3 +45,8 @@
 - [x] 53.1. `src/game/touchInput.ts`: `lookDx` en `externalInput`, `TOUCH_LOOK_SCALE`, `addLookDelta`/`consumeLookDelta` (consume por frame) y reset; tests de acumulación, signo, consumo único y swipe de ~180°.
 - [x] 53.2. `TouchControls.tsx`: zona de giro en la mitad derecha (`aria-label="Zona de giro"`, `touch-action: none`, captura del pointer, un solo pointer a la vez) que convive con joystick y FIRE; tests de UI (delta horizontal, ignora vertical, soltar, segundo pointer).
 - [x] 53.3. `engine.ts` `handleInput`: suma `consumeLookDelta()` al `movementX` del mouse antes de `nextDir`; typecheck/test/lint/format/build en 0; verificación en vivo con viewport móvil (drag de 140 px giró la vista).
+
+## TASK-054 (REQ-054): Bitácoras ATCG y avisos (change control)
+
+- [x] 54.1. `src/content/climateLogs.ts`: entradas `adn-atcg` (bases A/T/C/G, pares, genoma de 15 bases, fuente NHGRI) y `avisos` (avisos tempranos ignorados, fuente Science 2022); body <= 220 y datos con cifras.
+- [x] 54.2. Tests de contenido actualizados (6 entradas, ids, figuras de las dos nuevas) y de UI (`Bitácoras (n/6)`, `unreadLogs` con las 6).

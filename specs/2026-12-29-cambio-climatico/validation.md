@@ -49,6 +49,13 @@
 - [x] `handleInput` suma `consumeLookDelta()` al `movimientoX` del mouse (código revisado) y la sensibilidad escala igual mouse/touch
 - [x] Verificación en vivo con viewport móvil (390×844): drag en la mitad derecha gira la vista
 
+### VAL-062 (REQ-054) — Bitácoras ATCG y avisos
+
+- [x] `CLIMATE_LOGS` con 6 entradas e ids únicos (`adn-atcg`, `avisos` al final)
+- [x] `adn-atcg` explica A/T/C/G, pares A-T / C-G y el genoma de 15 bases, fuente NHGRI https
+- [x] `avisos` recoge los avisos tempranos ignorados, fuente Science 2022 https, sin tono de sermón
+- [x] Contador y lista usan `CLIMATE_LOGS.length` (tests de UI en `n/6`)
+
 ### Manual checks (verificación humana, sin VAL-ID)
 
 - [ ] Partida real: el HUD muestra pH/°C y una oleada avanzada se nota más difícil por mutaciones
@@ -65,6 +72,7 @@
 | VAL-059 | PASS      | `App.test.tsx`: clases `high-contrast` y `reduce-motion` aplicadas; `index.css` sube los tokens del medidor/diálogo (`text-bio-300/70` → #e4e4e7, `text-zinc-100` → #ffffff, `bg-abyss-900/95` → #101012) y anula animaciones/transiciones; `hud.test.tsx` verifica token estático sin clases de animación. Checks: typecheck 0, vitest 362/362, lint 0, format 0, build 0. `render-ocean.test.ts` (REQ-051): bitácora visible dentro del presupuesto (<= 3 drawImage por columna, sin capas nuevas). `SavedRunState` sin campos nuevos (wave/score/life/ammo); `pb.test.ts`/`savedRun` en verde. |
 | VAL-060 | PASS      | `catCounter.test.ts`: 0 en navegador nuevo, round-trip, +1 por rescate, sanitización de valores inválidos, degradación silenciosa con storage roto. `menus.test.tsx`: `cats-counter` "Gatos encontrados: 0" y luego 6 persistido; verificado en vivo ("Gatos encontrados: 1" tras agarrar el gato). `engine.ts` `updateCat`: `store.heal(CAT_HEAL_AMOUNT)` intacto seguido de `rememberCatRescued()`; suite verde.                                                                                                                                                                                |
 | VAL-061 | PASS      | `touchInput.test.ts`: acumulación × TOUCH_LOOK_SCALE, signo, consume único, reset, swipe de 390 px ≈ 180°. `TouchControls.test.tsx`: delta horizontal, vertical ignorado, soltar deja de acumular, segundo pointer ignorado. `engine.ts` `handleInput`: `lookDx = mx + consumeLookDelta()` pasado a `nextDir(..., sens, dt)`; `engine.test.ts` "sensitivity scales mouse look". En vivo (390×844): zona de giro 195×844 en la mitad derecha; drag real de 140 px con PointerEvent giró la vista (capturas antes/después).                                                                         |
+| VAL-062 | PASS      | `climateLogs.test.ts`: 6 entradas con ids únicos, `adn-atcg` con adenina/timina/citosina/guanina y "15 bases", `avisos` con Exxon/1977/gobiernos, body <= 220 y fuente https en ambas. `ClimateLogDialog.test.tsx`: botón "Bitácoras (2/6)" y `unreadLogs` con las 6. `climateCopy.test.ts` (lista negra de tono) en verde.                                                                                                                                                                                                                                                                       |
 
 ## Definition of done
 

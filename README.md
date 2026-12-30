@@ -11,6 +11,13 @@ Jugalo en https://adnroseus.gatorojolab.com
 - Cada oleada sube el estrés del océano (pH y anomalía térmica) y acelera la mutación de los organismos.
 - Las bitácoras de campo se recogen en el mapa y traen datos reales con su fuente. El contador de gatos encontrados se guarda en el navegador.
 
+## Lore
+
+_Sanguis roseus_ nace en una chimenea hidrotermal del fondo abisal y se expande por el arrecife:
+cada ejemplar que sobrevive a un disparo muta, y si el fondo no se limpia llega a la costa. La
+historia completa, la ficha del organismo y los datos reales detrás de las bitácoras están en
+[`lore/`](lore/README.md).
+
 ## Stack
 
 - Phaser 3 (raycasting 2.5D en canvas) + React 19 para la UI, Vite 8 y TypeScript estricto.
@@ -57,6 +64,7 @@ Sin configuración extra el juego corre offline: el leaderboard y el guardado re
 - `src/logic/`: lógica de ADN y reglas del juego.
 - `src/content/`: lore, copy climático y bitácoras con fuentes.
 - `public/`: sprites, fuentes, service worker y videos.
+- `lore/`: historia, ficha de _sanguis roseus_ y mundo con sus fuentes.
 - `specs/`: constitución del proyecto (`specs/constitution/`) y specs de cada fase.
 - `scripts/`: bump de versión, deploy, generación de sprites y validación de PocketBase.
 

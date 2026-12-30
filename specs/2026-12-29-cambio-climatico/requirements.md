@@ -120,10 +120,23 @@ que en móvil no se puede apuntar. Arrastrar horizontalmente en la mitad derecha
 - [x] `handleInput` del engine suma `consumeLookDelta()` al `movementX` del mouse y pasa el total a `nextDir`, así la sensibilidad de ajustes escala mouse y touch por igual (unit test de `consumeLookDelta` + `nextDir`).
 - [x] Un swipe de borde a borde (~390 px) gira ~180° con la sensibilidad base (test).
 
+### REQ-054 — Bitácoras ATCG y avisos (agregado por change control)
+
+El juego debe tener 6 bitácoras de campo: las 4 de REQ-049 más una que explique las letras
+del ADN (A, T, C, G y el genoma de 15 bases de sanguis roseus) y otra sobre los avisos
+tempranos a los gobiernos que no se atendieron por prioridad económica.
+
+**Acceptance criteria**:
+
+- [x] `CLIMATE_LOGS` tiene 6 entradas con ids únicos: se agregan `adn-atcg` y `avisos` después de las 4 de REQ-049 (test).
+- [x] `adn-atcg` explica las cuatro bases (A, T, C, G), los pares A-T / C-G y el genoma de 15 bases, con fuente https (NHGRI) y datos citables (test).
+- [x] `avisos` recoge los avisos tempranos ignorados por los gobiernos frente a las ganancias, con fuente https (Science, Supran et al. 2022) y datos citables (test).
+- [x] El contador del botón y la lista usan `CLIMATE_LOGS.length` (Bitácoras n/6) sin cambios de UI adicionales (tests actualizados).
+
 ## Assumptions
 
 - El medidor y el acoplamiento a mutación viven en un módulo puro (`src/game/climate.ts`) testeable sin Phaser.
-- Las bitácoras son 4 (una por bloque temático); se pueden ampliar sin cambiar el modelo.
+- Las bitácoras son 6: las 4 temáticas de REQ-049 más `adn-atcg` y `avisos` (REQ-054); se pueden ampliar sin cambiar el modelo.
 - Las bitácoras no se guardan en PocketBase: progreso local por navegador (localStorage, clave propia, solo ids de bitácoras leídas).
 - Los valores son ilustrativos para el tono del juego y no pretenden ser modelo científico; las cifras citadas son las reales con su fuente.
 - La intro en video (Phase 6) consume el lore de Phase 10; el gancho climático no se mete en ese video salvo pedido de Ariel.
@@ -173,6 +186,11 @@ Decisiones de implementación cerradas en el clarification gate (2026-12-29, 0 b
   `consumeLookDelta` + `TOUCH_LOOK_SCALE`), zona de giro en `TouchControls.tsx` (mitad
   derecha, multi-touch con joystick y FIRE) y suma en `handleInput` de `engine.ts`. No
   afecta a REQ-047..052 ni a sus VALs.
+- 2026-12-30: REQ-054 (bitácoras ATCG y avisos, total 6) agregado por change control a
+  pedido de Ariel ("agreguemos una bitácora explicando lo de las letras ATCG. Quiero un
+  total de 6 bitácoras"; la sexta: "avisamos de esto a los gobiernos a tiempo, pero dijeron
+  que no era prioridad, que no generaba ganancias"). Alcance: `src/content/climateLogs.ts`
+  (+2 entradas) y tests de contenido/UI. No afecta a REQ-047..053 ni a sus VALs.
 
 ## Decisions
 
