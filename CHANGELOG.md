@@ -6,6 +6,7 @@
 
 ### Added
 
+- Field-log detail in the menus: every entry in the Bitácoras popover (start and pause menus) is now a button; clicking or touching a found log opens its full content inline (body, cited data, source link) as a membrane panel below the list, and an undiscovered one shows a locked hint without leaking its data. Single focus trap kept, toggles closed with its own button or by re-clicking the entry.
 - Ammo-box pickup: a cyan ammo crate (`public/sprites/ammo-box.png`, precached in `adn-shell-v8`) spawns at a random walkable tile every 20 seconds with a cap of 6 on the map at once; collecting one refills 30 rounds. Added to the how-to-play copy (20 s cadence, cap 6).
 
 ## [0.10.0] - 2026-12-30
