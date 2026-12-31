@@ -39,10 +39,10 @@
 
 ## TASK-006 (REQ-004, REQ-005) — Pickup del video del gato
 
-- [x] 6.1. `src/content/lore.ts`: copy del gato (`catVideoTitle`, texto del dialog, línea del popover) en voz de documento del mundo, sin reglas de agente (copy final editado por Ariel).
-- [x] 6.2. `src/game/pickup.ts`: pickup de tipo "cat-video" (uno por partida), reutilizando `pickupSpots` de bitácoras; sprite del gato existente como base visual.
-- [x] 6.3. `engine.ts`: al contacto abre dialog de video del gato (`readingLog` congela el motor) y reproduce `cat.mp4`; al cerrar marca visto (`seenVideos`) y suma al contador de gatos solo la primera vez (`catVideoStore.discover`).
-- [x] 6.4. Dialog sin `cat.mp4`: muestra el mensaje de video no disponible del reproductor y la partida continúa sin errores de consola.
+- [x] 6.1. Copy del aviso en `CatVideoDialog.tsx` ("Se encontró un video no esperado", estilo bitácora, sin reproductor dentro del juego); título del video en `lore.ts`.
+- [x] 6.2. `src/game/pickup.ts` + sprite `public/sprites/cat-log.png`: pickup de data pad naranja (mismo estilo que field-log, uno por partida), reutilizando `pickupSpots` de bitácoras.
+- [x] 6.3. `engine.ts`: al contacto del data pad naranja abre el aviso "Se encontró un video no esperado" (`readingLog` congela el motor), marca visto (`seenVideos`) y suma al contador de gatos solo la primera vez; el gato naranja de curación queda separado (solo cura 30).
+- [x] 6.4. Sin `cat.mp4`: el aviso del pickup sigue funcionando; el reproductor del popover muestra el mensaje de video no disponible sin errores de consola.
 - [x] 6.5. Tests: pickup detecta contacto (store discover), estado visto persiste, contador suma una vez.
 
 ## TASK-007 (REQ-007) — Menú principal centrado

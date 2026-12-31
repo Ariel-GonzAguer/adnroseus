@@ -518,15 +518,15 @@ describe("REQ-043 sprite assets and pipeline", () => {
     expect(total).toBeLessThanOrEqual(900 * 1024);
   });
 
-  it("registers the sprites in the manifest and the v5 service worker", () => {
+  it("registers the sprites in the manifest and the v7 service worker", () => {
     const keys = SPRITE_MANIFEST.map((s) => s.key);
     for (const key of ["floor-sand", "ceiling-water", "marine-snow", "kelp", "anemone"]) {
       expect(keys).toContain(key);
     }
     const sw = readFileSync("public/sw.js", "utf8");
     // Cache bumped per phase: Phase 10 shipped v5, Phase 11 added field-log
-    // and shipped v6.
-    expect(sw).toContain("adn-shell-v6");
+    // and shipped v6, the intro feature added cat-log and ships v7.
+    expect(sw).toContain("adn-shell-v7");
     for (const entry of SPRITE_MANIFEST) {
       expect(sw).toContain(`sprites/${entry.file}`);
     }

@@ -176,6 +176,7 @@ export const SPRITE_MANIFEST: Array<{ key: string; file: string }> = [
   { key: "kelp", file: "kelp.png" },
   { key: "anemone", file: "anemone.png" },
   { key: "field-log", file: "field-log.png" },
+  { key: "cat-log", file: "cat-log.png" },
 ];
 
 /**
@@ -337,14 +338,14 @@ export class GameScene extends Phaser.Scene {
 
   /**
    * Collects the cat-video pickup on contact: marks the secret discovered
-   * (once per browser, counts as a rescued cat), heals like the ginger cat
-   * does, and opens the "unexpected video" notice, freezing the game.
+   * (once per browser, counts as a rescued cat) and opens the "unexpected
+   * video" notice, freezing the game. It does not heal: healing belongs to
+   * the ginger cat pickup, this data pad only unlocks the recording.
    */
   private updateCatVideo(): void {
     if (!this.catVideo.active) return;
     if (distance(this.catVideo.pos, this.player.pos) > LOG_PICKUP_RADIUS) return;
     this.catVideo = { pos: { x: -1, y: -1 }, active: false };
-    useGameStore.getState().heal(CAT_HEAL_AMOUNT);
     useCatVideoStore.getState().discover();
     useGameStore.getState().setReadingLog(true);
   }
@@ -511,8 +512,8 @@ export class GameScene extends Phaser.Scene {
         ...(this.textures.exists("field-log") ? { tex: "field-log" } : {}),
       });
     }
-    // Hidden cat-video pickup: the ginger cat, slightly larger than the
-    // health cat so it reads as "the" cat, not a pickup.
+    // Hidden cat-video pickup: a field-log data pad in ginger orange, so it
+    // reads like the logs but "belongs to the cat".
     if (this.catVideo.active) {
       const dist = distance(this.catVideo.pos, this.player.pos);
       sprites.push({
@@ -520,9 +521,9 @@ export class GameScene extends Phaser.Scene {
         dist,
         color: 0xe8862f,
         alpha: Math.min(1, 1.2 - dist / 12),
-        size: 0.55,
+        size: 0.42,
         anchor: "floor",
-        ...(this.textures.exists("red-cat") ? { tex: "red-cat" } : {}),
+        ...(this.textures.exists("cat-log") ? { tex: "cat-log" } : {}),
       });
     }
     this.worldRenderer.drawWorld(this.player, sprites, {

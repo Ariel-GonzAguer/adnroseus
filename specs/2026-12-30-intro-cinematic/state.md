@@ -3,7 +3,7 @@ state: implementing
 feature: 2026-12-30-intro-cinematic
 branch:
 base: main
-updated: 2026-12-30
+updated: 2026-12-31
 blockers: []
 ---
 
@@ -17,7 +17,9 @@ blockers: []
 - 2026-12-30: Ariel definió el easter egg: cheat `grl66` en desktop (+60% vida, maxLife 160), sin disparador en móvil.
 - 2026-12-30: Ariel definió el video del gato: encontrable como las bitácoras, con historia emocionante (vivió con los investigadores); mp4 lo genera Ariel con SandBase, el spec deja slot y fallback.
 - 2026-12-30: Ariel pidió centrar todo el texto y botones del menú principal (también en desktop).
+- 2026-12-31: Ariel pidió botón "Cómo jugar" en el menú principal con instrucciones y los límites del leaderboard.
+- 2026-12-31: Ariel separó los dos pickups: el gato naranja solo cura 30 de vida; el data pad naranja solo desbloquea el video (aviso estilo bitácora, sin reproductor en el juego).
 
 ## Próximos pasos
 
-- Clarification gate y trazabilidad, luego pedir aprobación de la spec a Ariel.
+- Build final (TASK-008.4), validación independiente, changelog y merge.

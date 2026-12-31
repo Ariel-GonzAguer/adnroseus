@@ -52,11 +52,7 @@ export function CatVideoDialog() {
         aria-labelledby="cat-video-title"
         className={`${membraneFrame} flex max-h-full w-full max-w-md flex-col items-center gap-4 overflow-y-auto p-8`}
       >
-        <p
-          id="cat-video-title"
-          data-testid="cat-video-title"
-          className="font-bold text-zinc-100"
-        >
+        <p id="cat-video-title" data-testid="cat-video-title" className="font-bold text-zinc-100">
           Se encontró un video no esperado
         </p>
         <p className="text-sm leading-relaxed text-zinc-100">
