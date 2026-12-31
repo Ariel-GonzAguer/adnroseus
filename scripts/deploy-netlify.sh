@@ -52,6 +52,12 @@ pnpm test
 echo "Ejecutando: pnpm build"
 pnpm build
 
+# Security gate: dependency audit already ran (advisory above); the static
+# audit aborts the deploy on critical findings (missing headers file, tracked
+# secrets, CSP gaps).
+echo "Ejecutando: pnpm security:audit"
+pnpm security:audit
+
 # Deploy.
 if [ -z "${NETLIFY_SITE_ID:-}" ]; then
   echo "Ejecutando: netlify deploy --prod"

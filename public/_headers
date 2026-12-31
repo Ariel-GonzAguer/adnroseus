@@ -1,0 +1,51 @@
+/*
+  Security headers for adnroseus (static site on Netlify).
+  Applied to every path, assets included. Written for the MDN HTTP
+  Observatory checks and the game's real needs:
+
+  - connect-src: 'self' + api-adn.gatorojolab.com (PocketBase backend on the VPS).
+  - media-src: 'self' (intro videos under /videos).
+  - img-src: 'self' data: (sprites only, no external images).
+  - font-src: 'self' (Press Start 2P is self-hosted).
+  - style-src: 'self' 'unsafe-inline' (Vite emits one inline style block;
+    no nonce infrastructure exists on a static host).
+  - worker-src: 'self' (service worker adn-shell).
+  - object-src 'none', base-uri 'self', form-action 'self':
+    the game only uses canvas, video, img and audio; no plugins, no forms.
+  - frame-ancestors 'self': the game must not be framed elsewhere
+    (clickjacking); X-Frame-Options covers legacy browsers.
+  - No script-src 'unsafe-eval': Phaser ships without eval.
+
+  Bitácora links open external sources (NOAA, IPCC, IUCN, NHGRI, Science):
+  they are anchors, not embedded resources, so they need no CSP entries.
+  Referrer-Policy strict-origin-when-cross-origin sends them the origin only.
+
+  The PocketBase API host is served by Caddy on the VPS and sends its own
+  policies (COOP seen in production); these headers cover the game origin.
+
+  CSP notes for future changes:
+  - If an analytics or CDN origin is added, extend script-src/connect-src
+    explicitly; never loosen default-src.
+  - If an external font or image host is added, extend font-src/img-src.
+
+  Format reminder: Netlify's _headers uses `path` on one line and tab-indented
+  `Header: value` lines below it (see the last two blocks of this file).
+*/
+
+/sprites/*
+  X-Content-Type-Options: nosniff
+  Cross-Origin-Resource-Policy: same-origin
+
+/videos/*
+  X-Content-Type-Options: nosniff
+  Cross-Origin-Resource-Policy: same-origin
+
+/*
+  X-Frame-Options: SAMEORIGIN
+  X-Content-Type-Options: nosniff
+  Referrer-Policy: strict-origin-when-cross-origin
+  Permissions-Policy: accelerometer=(), camera=(), geolocation=(), gyroscope=(), magnetometer=(), microphone=(), payment=(), usb=(), xr-spatial-tracking=()
+  Cross-Origin-Opener-Policy: same-origin
+  Cross-Origin-Resource-Policy: same-origin
+  Strict-Transport-Security: max-age=31536000; includeSubDomains
+  Content-Security-Policy: default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; font-src 'self'; connect-src 'self' https://api-adn.gatorojolab.com; media-src 'self'; worker-src 'self'; manifest-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'self'; upgrade-insecure-requests
