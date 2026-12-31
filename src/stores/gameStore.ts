@@ -89,7 +89,7 @@ function freshVitals(cheat: boolean): { life: number; maxLife: number } {
 const TRANSITIONS: Record<GamePhase, readonly GamePhase[]> = {
   menu: ["intro", "playing"],
   intro: ["playing", "menu"],
-  playing: ["paused", "gameOver", "menu"],
+  playing: ["paused", "intro", "gameOver", "menu"],
   paused: ["playing", "menu"],
   gameOver: ["intro", "playing", "menu"],
 };
@@ -159,8 +159,18 @@ export const useGameStore = create<GameState>((set, get) => {
       const { phase, life, maxLife } = get();
       if (phase !== "playing" || amount <= 0) return;
       const nextLife = Math.max(0, Math.min(maxLife, life - amount));
+      if (nextLife === 0) {
+        // Death leads to the act-3 cinematic before the score screen. The
+        // introMode and the phase change in ONE set so subscribers (App's
+        // auto-save checks introMode === "gameover") see a consistent state.
+        if (canTransition(phase, "intro")) {
+          set({ life: 0, phase: "intro", introMode: "gameover" });
+        } else if (canTransition(phase, "gameOver")) {
+          set({ life: 0, phase: "gameOver" });
+        }
+        return;
+      }
       set({ life: nextLife });
-      if (nextLife === 0) transition("gameOver");
     },
 
     heal: (amount) => {
@@ -218,7 +228,8 @@ export const useGameStore = create<GameState>((set, get) => {
         const cheat = get().cheatLife;
         set({ ...INITIAL, cheatLife: cheat, introMode: mode });
       } else if (phase === "gameOver" && transition("intro")) {
-        // The run already ended: keep score/wave for the game-over screen.
+        // Replay the act-3 cinematic from the score screen (Videos list or
+        // explicit request); the score stays for the return.
         set({ introMode: mode });
       }
     },

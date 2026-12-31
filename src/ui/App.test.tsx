@@ -24,7 +24,16 @@ describe("App phase routing and accessibility", () => {
     localStorage.clear();
     useScoresStore.getState().clear();
     useSettingsStore.getState().reset();
-    useGameStore.setState({ phase: "menu", life: 100, maxLife: 100, ammo: 50, score: 0, wave: 1 });
+    // `recordedRun` reset: the auto-save guard persists across tests otherwise.
+    useGameStore.setState({
+      phase: "menu",
+      life: 100,
+      maxLife: 100,
+      ammo: 50,
+      score: 0,
+      wave: 1,
+      recordedRun: null,
+    });
   });
 
   it("renders the start menu with title and Start button", () => {
@@ -87,7 +96,7 @@ describe("App phase routing and accessibility", () => {
     expect(screen.queryByText("Pausa")).not.toBeInTheDocument();
   });
 
-  it("auto-saves the score to the leaderboard on game over", () => {
+  it("auto-saves the score to the leaderboard on game over (direct set keeps tests simple)", () => {
     useGameStore.setState({ phase: "gameOver", score: 350, wave: 3 });
     render(<App />);
     expect(screen.getAllByText("Game over").length).toBeGreaterThan(0);
@@ -114,6 +123,23 @@ describe("App phase routing and accessibility", () => {
     expect(document.activeElement).toBe(buttons[0]); // "Reanudar"
   });
 
+  it("shows the act-3 video when the player dies, then the score screen", async () => {
+    render(<App />);
+    useGameStore.setState({ phase: "playing", score: 350, wave: 3 });
+    act(() => {
+      useGameStore.getState().takeDamage(200); // dies -> intro with act 3
+    });
+    expect(useGameStore.getState().phase).toBe("intro");
+    expect(useGameStore.getState().introMode).toBe("gameover");
+    await screen.findByText("Acto III — Amenaza terrestre");
+    // The run is already recorded (score survives the score screen).
+    expect(useScoresStore.getState().entries.some((e) => e.score === 350)).toBe(true);
+    // Skipping the cinematic leads to the score screen with the score intact.
+    fireEvent.click(screen.getByTestId("video-skip"));
+    await waitFor(() => expect(useGameStore.getState().phase).toBe("gameOver"));
+    expect(useGameStore.getState().score).toBe(350);
+  });
+
   it("snapshots the run when pausing and clears it on game over", () => {
     useGameStore.setState({ phase: "playing", score: 120, wave: 2, life: 80, ammo: 33 });
     render(<App />);
@@ -123,7 +149,7 @@ describe("App phase routing and accessibility", () => {
 
     fireEvent(window, new window.KeyboardEvent("keydown", { key: "Escape" })); // resume
     act(() => {
-      useGameStore.getState().takeDamage(200); // dies while playing -> gameOver
+      useGameStore.getState().takeDamage(200); // dies while playing -> intro (act 3)
     });
     expect(localStorage.getItem("adnroseus-saved-run")).toBeNull();
   });

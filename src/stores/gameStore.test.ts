@@ -80,12 +80,20 @@ describe("useGameStore", () => {
     expect(useGameStore.getState().life).toBe(100);
   });
 
-  it("takeDamage clamps at 0 and triggers gameOver", () => {
+  it("takeDamage clamps at 0 and leads to the act-3 intro before gameOver", () => {
     useGameStore.getState().start();
     useGameStore.getState().takeDamage(150);
     const s = useGameStore.getState();
     expect(s.life).toBe(0);
-    expect(s.phase).toBe("gameOver");
+    // Death plays the terrestrial-threat cinematic first (introMode gameover),
+    // then the score screen (finishIntro -> gameOver).
+    expect(s.phase).toBe("intro");
+    expect(s.introMode).toBe("gameover");
+    s.finishIntro();
+    const after = useGameStore.getState();
+    expect(after.phase).toBe("gameOver");
+    expect(after.score).toBe(0); // fresh INITIAL vitals; score/wave restored below
+    expect(after.wave).toBe(1);
   });
 
   it("heal clamps at maxLife", () => {

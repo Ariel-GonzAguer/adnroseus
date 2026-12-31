@@ -74,29 +74,30 @@ function App() {
   }, [settingsOpen]);
 
   // Auto-save the finished run to the local leaderboard (once per run) and
-  // drop any stale snapshot. The per-run guard matters because the act-3
-  // intro re-enters gameOver after the video: without it the effect would
-  // duplicate the local entry and reset the remote submission status.
+  // drop any stale snapshot. Runs when the player dies (the phase goes to
+  // the act-3 intro first) and when re-entering gameOver: the `recordedRun`
+  // guard prevents duplicates and keeps the remote submission status.
   // Remote submission happens from the game-over screen (name confirm or
   // leaving), so the sent name matches the local one.
   useEffect(() => {
-    if (phase !== "gameOver") return;
+    if (phase !== "gameOver" && phase !== "intro") return;
     const store = useGameStore.getState();
-    if (store.recordedRun !== null) {
-      // Already recorded for this run: skip (re-entry via the game-over act).
-      if (store.recordedRun === `${score}:${wave}`) return;
-    }
+    if (store.recordedRun !== null && store.recordedRun === `${score}:${wave}`) return;
+    if (phase === "intro" && store.introMode !== "gameover") return; // opening acts: fresh run, nothing to record
     useGameStore.setState({ recordedRun: `${score}:${wave}` });
     useScoresStore.getState().addEntry({ score, wave });
     clearLocalRun();
   }, [phase, score, wave]);
 
-  // Snapshot the run when pausing or leaving to the menu/intro (Continuar
-  // support): the intro can be aborted back to the menu with Escape.
+  // Snapshot the run when pausing or leaving to the menu (Continuar
+  // support). The death intro (act 3) is NOT a snapshot moment: the run
+  // ended, and the auto-save effect just cleared the stale snapshot.
   useEffect(() => {
     if (
       prevPhase.current === "playing" &&
-      (phase === "paused" || phase === "menu" || phase === "intro")
+      (phase === "paused" ||
+        phase === "menu" ||
+        (phase === "intro" && useGameStore.getState().introMode === "start"))
     ) {
       snapshotRun();
     }

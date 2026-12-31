@@ -262,8 +262,9 @@ describe("GameOverMenu", () => {
     expect(useScoresStore.getState().remoteStatus).toBe("idle");
     fireEvent.click(screen.getByRole("button", { name: "Reintentar" }));
     expect(useScoresStore.getState().remoteStatus).toBe("failed");
-    // Reintentar goes through the intro now; the score flush already ran.
-    expect(useGameStore.getState().phase).toBe("intro");
+    // Reintentar starts a fresh run directly (the act-3 cinematic already
+    // played when the player died); the score flush ran before the restart.
+    expect(useGameStore.getState().phase).toBe("playing");
   });
 
   it("shows the final score and wave", () => {

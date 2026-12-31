@@ -670,7 +670,7 @@ export function GameOverMenu({ onOpenSettings }: MenuProps) {
           className={menuButton}
           onClick={() => {
             flushRemote();
-            useGameStore.getState().playIntro("gameover");
+            useGameStore.getState().start();
           }}
         >
           Reintentar
