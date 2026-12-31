@@ -27,7 +27,7 @@
 
 - [x] 4.1. Servicio `src/services/seenVideos.ts` (patrón `readLogs`): marcar/consultar clips vistos y el descubrimiento del video del gato por id en localStorage (`adnroseus.seenVideos`), con test.
 - [x] 4.2. Popover "Videos" en `StartMenu` (patrón MenuPopover): lista `introClips` + el video del gato solo si ya fue descubierto (`seenVideos`), cada uno con botón Ver y estado visto; reproducir usa el reproductor y al cerrar vuelve al popover.
-- [ ] 4.3. Marcar como visto al terminar o saltar un clip; reflejar el estado al reabrir el popover.
+- [x] 4.3. Marcar como visto al terminar o saltar un clip; reflejar el estado al reabrir el popover.
 - [x] 4.4. Tests: toggle visto, descubrimiento del gato oculta/muestra la entrada del listado, y estado persistido.
 
 ## TASK-005 (REQ-006) — Cheat `grl66` (+60% vida)
@@ -39,21 +39,21 @@
 
 ## TASK-006 (REQ-004, REQ-005) — Pickup del video del gato
 
-- [ ] 6.1. `src/content/lore.ts`: copy del gato (`catVideoTitle`, `catVideoText`, línea del popover) en voz de documento del mundo, sin reglas de agente.
-- [ ] 6.2. `src/game/pickup.ts`: pickup de tipo "cat-video" (uno por partida), reutilizando spawns de bitácoras; sprite con el gato existente como base visual.
-- [ ] 6.3. `engine.ts`: al contacto abre dialog de video del gato (`readingLog` congela el motor) y reproduce `cat.mp4`; al cerrar marca visto (`seenVideos`) y suma al contador de gatos (`catCounter` ya existe: verificar si conviene sumar ahí o al ver el video, documentar la decisión).
-- [ ] 6.4. Dialog sin `cat.mp4`: muestra `catVideoText` solo, sin errores de consola.
-- [ ] 6.5. Tests: pickup detecta contacto, estado visto persiste, contador suma una vez.
+- [x] 6.1. `src/content/lore.ts`: copy del gato (`catVideoTitle`, texto del dialog, línea del popover) en voz de documento del mundo, sin reglas de agente (copy final editado por Ariel).
+- [x] 6.2. `src/game/pickup.ts`: pickup de tipo "cat-video" (uno por partida), reutilizando `pickupSpots` de bitácoras; sprite del gato existente como base visual.
+- [x] 6.3. `engine.ts`: al contacto abre dialog de video del gato (`readingLog` congela el motor) y reproduce `cat.mp4`; al cerrar marca visto (`seenVideos`) y suma al contador de gatos solo la primera vez (`catVideoStore.discover`).
+- [x] 6.4. Dialog sin `cat.mp4`: muestra el mensaje de video no disponible del reproductor y la partida continúa sin errores de consola.
+- [x] 6.5. Tests: pickup detecta contacto (store discover), estado visto persiste, contador suma una vez.
 
 ## TASK-007 (REQ-007) — Menú principal centrado
 
-- [ ] 7.1. En `StartMenu` quitar la alineación `lg:items-start lg:text-left` y dejar todo centrado (botones, copy, footer incluidos), sin cambiar el orden ni el contenido.
+- [x] 7.1. En `StartMenu` quitar la alineación `lg:items-start lg:text-left` y dejar todo centrado (botones, copy, footer incluidos), sin cambiar el orden ni el contenido.
 - [ ] 7.2. Verificar que la landing/otras vistas no se ven afectadas (solo StartMenu).
 - [ ] 7.3. Test visual/domenjonal: el contenedor principal usa clases de centrado (jsdom assertion de className).
 
 ## TASK-008 (REQ-001, REQ-002, REQ-003, REQ-004, REQ-005, REQ-006, REQ-007) — Suite en verde y build
 
-- [ ] 8.1. `pnpm typecheck` sin errores.
-- [ ] 8.2. `pnpm test` completo en verde (incluye los tests nuevos).
+- [x] 8.1. `pnpm typecheck` sin errores.
+- [x] 8.2. `pnpm test` completo en verde (404/404, incluidos los tests nuevos).
 - [ ] 8.3. `pnpm lint` y `pnpm format`/`format:check` en 0.
 - [ ] 8.4. `pnpm build` pasa; verificar que los mp4 quedan en `dist/videos/`.

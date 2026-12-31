@@ -53,9 +53,11 @@ export interface GameState {
   armCheat: () => void;
   /** Whether the `grl66` cheat is armed for the next started run. */
   cheatLife: boolean;
+  /** Which intro sequence plays: opening acts (start) or the game-over act. */
+  introMode: "start" | "gameover";
   /** Enter the intro cinematic: menu/gameOver -> intro (Start/Reintentar). */
-  playIntro: () => void;
-  /** Leave the intro and start a fresh run: intro -> playing. */
+  playIntro: (mode?: "start" | "gameover") => void;
+  /** Leave the intro: gameover mode returns to the menu, start starts fresh. */
   finishIntro: () => void;
   /** Cancel the intro and go back to the menu: intro -> menu. */
   abortIntro: () => void;
@@ -71,6 +73,7 @@ const INITIAL = {
   mutations: 0,
   readingLog: false,
   cheatLife: false,
+  introMode: "start",
 } as const;
 
 /** Vitals for a fresh run, honoring the armed `grl66` cheat. */
@@ -204,20 +207,27 @@ export const useGameStore = create<GameState>((set, get) => {
 
     armCheat: () => set({ cheatLife: true }),
 
-    playIntro: () => {
+    playIntro: (mode = "start") => {
       const { phase } = get();
-      // From gameOver the run is already finished; from menu reset it so the
-      // intro is always followed by a fresh start. The armed cheat survives
-      // the reset: it applies to the run that starts after the intro.
       if (phase === "menu" && transition("intro")) {
+        // Fresh run prepared; the armed cheat survives the reset: it applies
+        // to the run that starts after the intro.
         const cheat = get().cheatLife;
-        set({ ...INITIAL, cheatLife: cheat });
-      } else if (phase === "gameOver") {
-        transition("intro");
+        set({ ...INITIAL, cheatLife: cheat, introMode: mode });
+      } else if (phase === "gameOver" && transition("intro")) {
+        // The run already ended: keep score/wave for the game-over screen.
+        set({ introMode: mode });
       }
     },
 
     finishIntro: () => {
+      const { introMode, score, wave } = get();
+      // The game-over act returns to the game-over screen with its score
+      // intact; the opening acts start the fresh run.
+      if (introMode === "gameover") {
+        if (transition("menu")) set({ ...INITIAL, phase: "gameOver", score, wave });
+        return;
+      }
       if (!transition("playing")) return;
       const cheat = get().cheatLife;
       set({ ...INITIAL, ...freshVitals(cheat), cheatLife: false });

@@ -20,7 +20,7 @@ import { useClimateStore } from "./stores/climateStore";
 import { useCatVideoStore } from "./stores/catVideoStore";
 import { clearLocalRun, snapshotRun } from "./services/savedRun";
 import { markClipSeen } from "./services/seenVideos";
-import { introClips } from "./content/lore";
+import { introClips, startClips } from "./content/lore";
 
 /**
  * Root component of the app.
@@ -100,10 +100,12 @@ function App() {
   /** Marks a finished or skipped intro clip as seen for the Videos list. */
   const markSeen = (id: string) => markClipSeen(id);
 
+  const introMode = useGameStore((s) => s.introMode);
+
   const introPlayer =
     phase === "intro" ? (
       <VideoPlayer
-        clips={introClips}
+        clips={introMode === "gameover" ? [introClips[2]] : startClips()}
         onClose={() => useGameStore.getState().finishIntro()}
         onClipWatched={markSeen}
       />

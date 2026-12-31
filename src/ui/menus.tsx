@@ -196,7 +196,7 @@ export function StartMenu({ onOpenSettings }: MenuProps) {
           <button
             type="button"
             className={menuButton}
-            onClick={() => useGameStore.getState().playIntro()}
+            onClick={() => useGameStore.getState().playIntro("start")}
           >
             Start
           </button>
@@ -568,7 +568,7 @@ export function GameOverMenu({ onOpenSettings }: MenuProps) {
           className={menuButton}
           onClick={() => {
             flushRemote();
-            useGameStore.getState().playIntro();
+            useGameStore.getState().playIntro("gameover");
           }}
         >
           Reintentar

@@ -1,5 +1,6 @@
 import { beforeEach, describe, expect, it } from "vitest";
 import { canTransition, useGameStore } from "./gameStore";
+import { introClips, startClips } from "../content/lore";
 
 describe("canTransition", () => {
   it("allows only legal phase transitions", () => {
@@ -128,16 +129,24 @@ describe("useGameStore", () => {
     expect(s.wave).toBe(1);
   });
 
-  it("playIntro from gameOver keeps score, finishIntro resets for the new run", () => {
+  it("playIntro from gameOver keeps score, finishIntro returns to the game-over screen", () => {
     useGameStore.setState({ phase: "gameOver", score: 700, wave: 4 });
-    useGameStore.getState().playIntro();
+    useGameStore.getState().playIntro("gameover");
     expect(useGameStore.getState().phase).toBe("intro");
+    expect(useGameStore.getState().introMode).toBe("gameover");
     expect(useGameStore.getState().score).toBe(700); // game-over screen keeps its score
 
+    // The game-over act ends: back to the game-over screen, not a new run.
     useGameStore.getState().finishIntro();
     const s = useGameStore.getState();
-    expect(s.phase).toBe("playing");
-    expect(s.score).toBe(0);
+    expect(s.phase).toBe("gameOver");
+    expect(s.score).toBe(700);
+    expect(s.wave).toBe(4);
+  });
+
+  it("the gameover intro plays only act 3, the start intro only acts 1-2", () => {
+    expect(startClips().map((c) => c.id)).toEqual(["acto-1", "acto-2"]);
+    expect(introClips.map((c) => c.id)).toEqual(["acto-1", "acto-2", "acto-3"]);
   });
 
   it("abortIntro returns to the menu without starting a run", () => {
