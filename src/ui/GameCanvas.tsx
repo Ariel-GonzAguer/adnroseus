@@ -29,6 +29,14 @@ export function GameCanvas() {
     const game = new Phaser.Game({
       type: Phaser.AUTO,
       parent,
+      // Load images as HTMLImageElement instead of XHR+blob: Phaser's XHR
+      // path decodes textures through blob: object URLs, which a strict CSP
+      // (img-src without blob:) blocks and the renderer falls back to flat
+      // procedural art. The image-element path loads same-origin URLs
+      // directly and needs no CSP exception. `imageLoadType` is a valid
+      // Phaser.Core.Config key (loader.imageLoadType, default "XHR"); the
+      // GameConfig type definition omits it, hence the narrowing below.
+      ...({ imageLoadType: "HTMLImageElement" } as object),
       width: parent.clientWidth || 800,
       height: parent.clientHeight || 600,
       backgroundColor: "#04080f",
