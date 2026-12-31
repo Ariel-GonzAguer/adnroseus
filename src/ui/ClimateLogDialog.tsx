@@ -4,6 +4,7 @@
  * Same membrane dialog pattern as `menus.tsx` (focus trap, AA contrast,
  * keyboard-operable, no new animations).
  */
+import { useState } from "react";
 import { useFocusTrap } from "./FocusTrap";
 import { CLIMATE_LOGS } from "../content/climateLogs";
 import { useClimateStore } from "../stores/climateStore";
@@ -113,8 +114,11 @@ export function ClimateLogsButton({
 }
 
 /**
- * List of every field log, marking the ones found in this browser. Rendered
- * inside the logs popover opened from the menus.
+ * List of every field log, marking the ones found in this browser. Each
+ * entry is a button: clicking (or touching) an undiscovered log previews a
+ * locked hint, and a found one opens its full content as an inline panel
+ * below the list (no new dialog layer, so the menu keeps a single focus
+ * trap). The panel closes with its own button or when another entry opens.
  *
  * @example
  * ```tsx
@@ -124,19 +128,78 @@ export function ClimateLogsButton({
 export function ClimateLogsList() {
   const readIds = useClimateStore((s) => s.readIds);
   const read = new Set(readIds);
+  const [openId, setOpenId] = useState<string | null>(null);
+
   return (
-    <ul
-      data-testid="climate-logs-list"
-      className="flex w-full flex-col gap-1 text-left text-sm text-zinc-100"
-    >
-      {CLIMATE_LOGS.map((log) => (
-        <li key={log.id}>
-          {log.title}
-          <span className="text-xs text-bio-300/70">
-            {read.has(log.id) ? " · encontrada" : " · sin descubrir"}
-          </span>
-        </li>
-      ))}
-    </ul>
+    <div className="flex w-full flex-col gap-1 text-left text-sm text-zinc-100">
+      <ul data-testid="climate-logs-list" className="flex w-full flex-col gap-1">
+        {CLIMATE_LOGS.map((log) => (
+          <li key={log.id}>
+            <button
+              type="button"
+              onClick={() => setOpenId((current) => (current === log.id ? null : log.id))}
+              aria-expanded={openId === log.id}
+              data-testid={`climate-log-entry-${log.id}`}
+              className="w-full rounded-[10px_4px_12px_6px/6px_12px_4px_10px] px-2 py-1 text-left transition-colors hover:bg-bio-500/10 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-bio-300"
+            >
+              {log.title}
+              <span className="text-xs text-bio-300/70">
+                {read.has(log.id) ? " · encontrada" : " · sin descubrir"}
+              </span>
+            </button>
+          </li>
+        ))}
+      </ul>
+      {openId !== null &&
+        (() => {
+          const log = CLIMATE_LOGS.find((entry) => entry.id === openId);
+          if (!log) return null;
+          const found = read.has(log.id);
+          return (
+            <div
+              data-testid={`climate-log-detail-${log.id}`}
+              className={`${membraneFrame} mt-2 flex w-full flex-col gap-2 p-4 text-left`}
+            >
+              <p className="font-bold text-zinc-100">{log.title}</p>
+              {found ? (
+                <>
+                  <p className="text-sm leading-relaxed">{log.body}</p>
+                  <dl data-testid="climate-log-data">
+                    {log.data.map((datum) => (
+                      <div key={datum.label} className="flex justify-between gap-3 py-0.5">
+                        <dt className="text-xs text-bio-300/70">{datum.label}</dt>
+                        <dd className="text-xs font-bold text-zinc-100">{datum.value}</dd>
+                      </div>
+                    ))}
+                  </dl>
+                  <a
+                    href={log.source.url}
+                    target="_blank"
+                    rel="noreferrer"
+                    className="text-xs text-bio-300 underline decoration-dotted hover:text-bio-100 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-bio-300"
+                  >
+                    Fuente: {log.source.name}
+                  </a>
+                </>
+              ) : (
+                <p
+                  className="text-sm leading-relaxed text-bio-300/70"
+                  data-testid="climate-log-locked"
+                >
+                  Todavía no la encontraste en el fondo. Sigue buscando entre las chimeneas y el
+                  arrecife: las bitácoras sin abrir no revelan su contenido.
+                </p>
+              )}
+              <button
+                type="button"
+                className="self-start rounded-[10px_4px_12px_6px/6px_12px_4px_10px] border border-bio-500/40 px-4 py-1 text-xs font-bold tracking-wide text-bio-300 uppercase transition-colors hover:border-bio-300 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-bio-300"
+                onClick={() => setOpenId(null)}
+              >
+                Cerrar detalle
+              </button>
+            </div>
+          );
+        })()}
+    </div>
   );
 }
