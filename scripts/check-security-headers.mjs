@@ -48,7 +48,9 @@ for (let attempt = 1; attempt <= 5; attempt += 1) {
 }
 
 if (!response?.ok) {
-  console.error(`[security:check-headers] ${baseUrl} respondió ${response?.status ?? "sin respuesta"}.`);
+  console.error(
+    `[security:check-headers] ${baseUrl} respondió ${response?.status ?? "sin respuesta"}.`,
+  );
   process.exit(1);
 }
 
