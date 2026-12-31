@@ -1,5 +1,5 @@
 ---
-state: implemented
+state: validated
 feature: 2026-12-30-intro-cinematic
 branch:
 base: main
@@ -24,4 +24,4 @@ blockers: []
 
 ## Próximos pasos
 
-- Re-validar los 2 PARTIAL corregidos (VAL-006, VAL-008) + ammo-box nuevo; pasar a validated y pedir aprobación de commit/merge a Ariel.
+- Commit del cierre + bump de versión y deploy (los ejecuta Ariel). Después: marcar Phase 6 completa en el roadmap y merged.

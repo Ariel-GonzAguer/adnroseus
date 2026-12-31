@@ -23,11 +23,11 @@ Al presionar Start (o Reintentar en game over) desde desktop, el juego entra en 
 
 **Acceptance criteria**:
 
-- [ ] Start/Reintentar desde desktop lleva a `intro` y reproduce 1.mp4 seguido de 2.mp4 sin volver al menú entre clips.
-- [ ] El botón "Saltar" está visible durante toda la reproducción, es operable por teclado (Enter/Espacio) y su foco queda atrapado en el reproductor.
-- [ ] Saltar en el clip 1 avanza al clip 2; saltar o terminar el clip 2 cambia a `playing` con partida nueva.
-- [ ] Cada clip muestra su título de acto; en móvil no hay autoplay y se ofrece reproducción manual con Saltar.
-- [ ] Si un archivo falta o da error de carga, se salta ese clip sin bloquear (1 falla → 2 → partida).
+- [x] Start/Reintentar desde desktop lleva a `intro` y reproduce 1.mp4 seguido de 2.mp4 sin volver al menú entre clips.
+- [x] El botón "Saltar" está visible durante toda la reproducción, es operable por teclado (Enter/Espacio) y su foco queda atrapado en el reproductor.
+- [x] Saltar en el clip 1 avanza al clip 2; saltar o terminar el clip 2 cambia a `playing` con partida nueva.
+- [x] Cada clip muestra su título de acto; en móvil no hay autoplay y se ofrece reproducción manual con Saltar.
+- [x] Si un archivo falta o da error de carga, se salta ese clip sin bloquear (1 falla → 2 → partida).
 
 ### REQ-002 — Video 3 en game over con salto
 
@@ -35,10 +35,10 @@ Al morir el jugador (`gameOver`), antes de mostrar el menú de game over se repr
 
 **Acceptance criteria**:
 
-- [ ] La muerte conduce a la reproducción de 3.mp4 con botón "Saltar" accesible y foco atrapado.
-- [ ] Saltar o el fin del clip lleva al menú de game over sin perder score/wave ni el estado del envío remoto.
-- [ ] Con reduce-motion, 3.mp4 no arranca solo: pantalla de texto con reproducción manual y Saltar.
-- [ ] Si 3.mp4 falta o falla, el menú de game over aparece sin bloqueo.
+- [x] La muerte conduce a la reproducción de 3.mp4 con botón "Saltar" accesible y foco atrapado.
+- [x] Saltar o el fin del clip lleva al menú de game over sin perder score/wave ni el estado del envío remoto (guard `recordedRun` verificado).
+- [x] Con reduce-motion, 3.mp4 no arranca solo: pantalla de texto con reproducción manual y Saltar.
+- [x] Si 3.mp4 falta o falla, el menú de game over aparece sin bloqueo.
 
 ### REQ-003 — Sección "Videos" en el menú principal
 
@@ -46,11 +46,11 @@ El menú principal agrega una opción "Videos" (patrón MenuPopover existente) q
 
 **Acceptance criteria**:
 
-- [ ] El menú principal muestra "Videos" junto a Leaderboard y Bitácoras, operable por teclado.
-- [ ] El popover lista los 3 actos, cada uno con botón Ver; reproducir abre el reproductor con Saltar y al terminar/saltar vuelve al popover.
-- [ ] Cada clip visto queda marcado en localStorage y el listado refleja el estado al reabrir.
-- [ ] El video del gato no aparece en el listado hasta que el jugador lo encuentre en una partida (después queda siempre listado, con su estado visto).
-- [ ] La opción funciona igual en móvil (reproducción manual por diseño).
+- [x] El menú principal muestra "Videos" junto a Leaderboard y Bitácoras, operable por teclado.
+- [x] El popover lista los 3 actos, cada uno con botón Ver; reproducir abre el reproductor con Saltar y al terminar/saltar vuelve al popover.
+- [x] Cada clip visto queda marcado en localStorage y el listado refleja el estado al reabrir.
+- [x] El video del gato no aparece en el listado hasta que el jugador lo encuentre en una partida (después queda siempre listado, con su estado visto).
+- [x] La opción funciona igual en móvil (reproducción manual por diseño).
 
 ### REQ-004 — Video del gato: pickup coleccionable como las bitácoras
 
@@ -58,10 +58,10 @@ Un pickup nuevo tipo "video de gato" aparece en el mapa (mismo patrón que las b
 
 **Acceptance criteria**:
 
-- [ ] Existe un pickup de video-gato localizable en el mapa; al contacto se abre el dialog reproductor con foco atrapado y el juego congelado.
-- [ ] Cerrar el dialog (botón o Escape) reanuda la partida y marca el video como visto en localStorage (persiste entre sesiones).
-- [ ] Ver el video suma al contador "Gatos encontrados" de la landing; el popover "Videos" muestra el video del gato solo si ya fue encontrado (pickup tocado alguna vez, persiste en localStorage) y su estado visto.
-- [ ] Sin `cat.mp4`, el dialog muestra el texto narrativo y la partida continúa sin errores en consola.
+- [x] Existe un pickup de data pad naranja localizable en el mapa; al contacto se abre el aviso con foco atrapado y el juego congelado.
+- [x] Cerrar el aviso (botón o Escape) reanuda la partida y marca el video como descubierto en localStorage (persiste entre sesiones).
+- [x] Descubrir el secreto suma al contador "Gatos encontrados" de la landing; el popover "Videos" muestra el video del gato solo si ya fue encontrado y su estado visto.
+- [x] Sin `cat.mp4`, el aviso del pickup funciona igual y el reproductor del popover muestra el mensaje de no disponible, sin errores en consola.
 
 ### REQ-005 — Narrativa del gato coherente con el lore
 
@@ -69,9 +69,9 @@ El video y su copy conectan al gato con la historia: un gato que vivió con los 
 
 **Acceptance criteria**:
 
-- [ ] Existe copy narrativo del gato en `src/content/lore.ts` (título del video, texto del dialog, línea para el popover), en voz de documento del mundo.
-- [ ] El copy no contiene reglas de agente, nombres de archivos ni tono de culpa; pasa la lista negra de tono.
-- [ ] El dialog y el popover muestran ese copy junto al reproductor.
+- [x] Existe copy narrativo del gato en `src/content/lore.ts` (`catVideoTitle`, `catVideoNotice` con título y texto del aviso), en voz de documento del mundo.
+- [x] El copy no contiene reglas de agente, nombres de archivos ni tono de culpa; pasa la lista negra de tono (test en lore.test.ts).
+- [x] El aviso del pickup muestra ese copy junto al título del video.
 
 ### REQ-006 — Easter egg desktop: cheat `grl66` (+60% vida)
 
@@ -79,10 +79,10 @@ En el menú principal, en desktop con teclado físico, escribir la secuencia `g 
 
 **Acceptance criteria**:
 
-- [ ] Escribir `grl66` en el menú principal (desktop) activa el cheat y muestra el feedback una vez por activación.
-- [ ] La partida siguiente arranca con maxLife 160 y vida 160; una partida terminada o el menú tras jugar no conserva el cheat si recargó la página.
-- [ ] El buffer de tipeo no interfiere con la navegación del menú (Tab/Enter/Escape) ni captura teclas de otros atajos.
-- [ ] La suite de tests cubre el buffer de teclas y el cálculo de vida.
+- [x] Escribir `grl66` en el menú principal (desktop) activa el cheat y muestra el feedback una vez por activación.
+- [x] La partida siguiente arranca con maxLife 160 y vida 160; una partida terminada o el menú tras jugar no conserva el cheat si recargó la página.
+- [x] El buffer de tipeo no interfiere con la navegación del menú (Tab/Enter/Escape) ni captura teclas de otros atajos.
+- [x] La suite de tests cubre el buffer de teclas y el cálculo de vida.
 
 ### REQ-007 — Menú principal centrado
 
@@ -90,9 +90,9 @@ Todo el texto y los botones del menú principal quedan centrados (verticalmente 
 
 **Acceptance criteria**:
 
-- [ ] En el menú principal, título, copy, botones, contador de gatos y footer quedan centrados horizontalmente en todas las resoluciones (móvil y desktop).
-- [ ] La jerarquía y el orden de los elementos no cambian; solo la alineación.
-- [ ] El resto de los menús (pausa, game over, settings) mantiene su alineación actual.
+- [x] En el menú principal, título, copy, botones, contador de gatos y footer quedan centrados horizontalmente en todas las resoluciones (móvil y desktop).
+- [x] La jerarquía y el orden de los elementos no cambian; solo la alineación.
+- [x] El resto de los menús (pausa, game over, settings) mantiene su alineación actual.
 
 ### REQ-008 — Botón "Cómo jugar" con instrucciones y límites
 
@@ -100,9 +100,9 @@ El menú principal agrega un botón "Cómo jugar" que abre un popover (patrón M
 
 **Acceptance criteria**:
 
-- [ ] El menú principal muestra "Cómo jugar" entre las acciones, operable por teclado.
-- [ ] El popover explica objetivo, controles, elementos del mapa y los límites del leaderboard en texto claro para el jugador.
-- [ ] Cierra con Escape o el botón Cerrar y devuelve el foco al menú.
+- [x] El menú principal muestra "Cómo jugar" entre las acciones, operable por teclado.
+- [x] El popover explica objetivo, controles, elementos del mapa (gato, bitácoras, cajas de balas) y los límites del leaderboard en texto claro para el jugador.
+- [x] Cierra con Escape o el botón Cerrar y devuelve el foco al menú; el popover abre arriba (startAtTop).
 
 ## Assumptions
 

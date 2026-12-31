@@ -62,3 +62,8 @@
 
 - [x] 9.1. Botón "Cómo jugar" en `StartMenu` que abre un MenuPopover con objetivo, controles desktop/móvil, elementos del mapa y límites del leaderboard (5 scores/min, nombre 2-30 chars, top 10).
 - [x] 9.2. Test: el popover abre, contiene las secciones y cierra con Escape.
+
+## TASK-010 (REQ-008) — Ammo boxes y scroll del popover (alcance añadido por Ariel, cubierto por REQ-008)
+
+- [x] 10.1. Pickup de caja de balas: `shouldSpawnAmmo` (cada 20 s, cap 6) en pickup.ts, `updateAmmoBoxes` en engine.ts (+30 balas al tocar), sprite `ammo-box.png` precacheado (adn-shell-v8), test de spawn/cap/refill.
+- [x] 10.2. Popover Cómo jugar abre arriba: prop `startAtTop` en Dialog/MenuPopover con scrollTo(0) tras mount, mencion de cajas de balas en el copy, test.
