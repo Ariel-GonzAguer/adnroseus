@@ -123,21 +123,20 @@ describe("App phase routing and accessibility", () => {
     expect(document.activeElement).toBe(buttons[0]); // "Reanudar"
   });
 
-  it("shows the act-3 video when the player dies, then the score screen", async () => {
+  it("records the score at death and shows the act-3 video inside the score screen", () => {
     render(<App />);
     useGameStore.setState({ phase: "playing", score: 350, wave: 3 });
     act(() => {
-      useGameStore.getState().takeDamage(200); // dies -> intro with act 3
+      useGameStore.getState().takeDamage(200); // dies -> gameOver directly
     });
-    expect(useGameStore.getState().phase).toBe("intro");
-    expect(useGameStore.getState().introMode).toBe("gameover");
-    await screen.findByText("Acto III — Amenaza terrestre");
-    // The run is already recorded (score survives the score screen).
+    expect(useGameStore.getState().phase).toBe("gameOver");
+    // The run is recorded at death; the game-over menu stays in place.
     expect(useScoresStore.getState().entries.some((e) => e.score === 350)).toBe(true);
-    // Skipping the cinematic leads to the score screen with the score intact.
-    fireEvent.click(screen.getByTestId("video-skip"));
-    await waitFor(() => expect(useGameStore.getState().phase).toBe("gameOver"));
-    expect(useGameStore.getState().score).toBe(350);
+    // The act-3 video is embedded in the score screen (half-screen, above
+    // the name input), not a full-screen player phase.
+    expect(screen.getByTestId("inline-video")).toBeInTheDocument();
+    expect(screen.getByRole("dialog")).toContainElement(screen.getByTestId("inline-video"));
+    expect(screen.getByLabelText("Tu nombre para el leaderboard")).toBeInTheDocument();
   });
 
   it("snapshots the run when pausing and clears it on game over", () => {

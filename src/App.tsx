@@ -74,24 +74,23 @@ function App() {
   }, [settingsOpen]);
 
   // Auto-save the finished run to the local leaderboard (once per run) and
-  // drop any stale snapshot. Runs when the player dies (the phase goes to
-  // the act-3 intro first) and when re-entering gameOver: the `recordedRun`
-  // guard prevents duplicates and keeps the remote submission status.
-  // Remote submission happens from the game-over screen (name confirm or
-  // leaving), so the sent name matches the local one.
+  // drop any stale snapshot. The `recordedRun` guard prevents duplicates
+  // when the game-over screen re-renders and keeps the remote submission
+  // status. Remote submission happens from the game-over screen (name
+  // confirm or leaving), so the sent name matches the local one.
   useEffect(() => {
-    if (phase !== "gameOver" && phase !== "intro") return;
+    if (phase !== "gameOver") return;
     const store = useGameStore.getState();
     if (store.recordedRun !== null && store.recordedRun === `${score}:${wave}`) return;
-    if (phase === "intro" && store.introMode !== "gameover") return; // opening acts: fresh run, nothing to record
     useGameStore.setState({ recordedRun: `${score}:${wave}` });
     useScoresStore.getState().addEntry({ score, wave });
     clearLocalRun();
   }, [phase, score, wave]);
 
   // Snapshot the run when pausing or leaving to the menu (Continuar
-  // support). The death intro (act 3) is NOT a snapshot moment: the run
-  // ended, and the auto-save effect just cleared the stale snapshot.
+  // support). The opening intro (acts 1-2, mode "start") aborts back to the
+  // menu with Escape, so it counts as a snapshot moment; the game-over flow
+  // does not go through intro anymore.
   useEffect(() => {
     if (
       prevPhase.current === "playing" &&

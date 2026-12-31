@@ -9,6 +9,7 @@ import { useFocusTrap } from "./FocusTrap";
 import { Leaderboard } from "./Leaderboard";
 import { AmbientBackground } from "./AmbientBackground";
 import { VideoPlayer } from "./VideoPlayer";
+import { InlineVideo } from "./InlineVideo";
 import { version } from "../constants/version";
 import { useGameStore } from "../stores/gameStore";
 import { latestEntry, useScoresStore } from "../stores/scoresStore";
@@ -607,6 +608,10 @@ export function GameOverMenu({ onOpenSettings }: MenuProps) {
       <p data-testid="climate-gameover" className="max-w-md text-center text-xs text-bio-300/80">
         {climateGameOverLine(wave)}
       </p>
+      {/* Act-3 cinematic, half-screen under the defeat copy and above the
+          score form: it plays once (muted fallback if the browser blocks
+          autoplay with sound) and marks the clip seen. */}
+      <InlineVideo src={introClips[2].src} title={introClips[2].title} id={introClips[2].id} />
       <p
         aria-live="polite"
         role={remoteStatus === "failed" ? "alert" : undefined}

@@ -159,18 +159,8 @@ export const useGameStore = create<GameState>((set, get) => {
       const { phase, life, maxLife } = get();
       if (phase !== "playing" || amount <= 0) return;
       const nextLife = Math.max(0, Math.min(maxLife, life - amount));
-      if (nextLife === 0) {
-        // Death leads to the act-3 cinematic before the score screen. The
-        // introMode and the phase change in ONE set so subscribers (App's
-        // auto-save checks introMode === "gameover") see a consistent state.
-        if (canTransition(phase, "intro")) {
-          set({ life: 0, phase: "intro", introMode: "gameover" });
-        } else if (canTransition(phase, "gameOver")) {
-          set({ life: 0, phase: "gameOver" });
-        }
-        return;
-      }
       set({ life: nextLife });
+      if (nextLife === 0) transition("gameOver");
     },
 
     heal: (amount) => {
