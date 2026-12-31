@@ -2,12 +2,12 @@
 
 ## Metadata
 
-- Updated (UTC): 2026-12-31 (feature 2026-12-30-intro-cinematic validada, esperando deploy de Ariel)
+- Updated (UTC): 2026-12-31 (feature 2026-12-30-intro-cinematic MERGED, deploy 0.11.0 verificado por Ariel)
 - Author: sdd-dl orquestador (OpenCode)
 - Project directory: C:\Users\arieg\OneDrive\Escritorio\Ariel\projects\2026-proyectos\experimental-y-otros\adn
-- Git branch / HEAD: main, `3ba6941` feat(ammo). Auto-committer activo: puede haber commits más nuevos; verificar `git log` al retomar.
-- Working tree: 5 archivos sin commit, todos de cierre de feature (specs marcadas + bump de versión a 0.11.0 en `package.json` y `src/constants/version.ts`, hecho por Ariel o el auto-committer durante el deploy).
-- Status: VALIDATED_WAITING_DEPLOY
+- Git branch / HEAD: main, `7d1d9df` feat(intro-cinematic) 0.11.0. Auto-committer activo: puede haber commits más nuevos; verificar `git log` al retomar.
+- Working tree: solo `specs/constitution/roadmap.md` (Phase 6 marcada completa) y `specs/2026-12-30-intro-cinematic/state.md` (merged), pendientes de commit de cierre.
+- Status: COMPLETE (Phase 6 merged y en producción)
 
 ## Original objective
 
@@ -20,17 +20,17 @@ popover que abre arriba.
 
 ## Current state
 
-- Feature SDD `2026-12-30-intro-cinematic` en **state: validated** (13/13 VAL
+- Feature SDD `2026-12-30-intro-cinematic` en **state: merged** (13/13 VAL
   PASS con evidencia, 37/37 tasks, 8/8 REQ PASS en la matriz de trazabilidad).
+- Deploy 0.11.0 en producción verificado por Ariel (smoke OK, 2026-12-31).
 - Primera pasada del validator: 0 FAIL, 9 PASS, 2 PARTIAL. Los 2 PARTIAL se
   corrigieron y re-validaron: auto-save de game over con guard `recordedRun`
   (store) y copy del aviso del gato movido a `lore.ts` (`catVideoNotice`) con
   test de tono. El `handoff.md` anterior (cierre 0.9.0) quedó superado por este
   snapshot.
-- CHANGELOG.md con sección [Unreleased] curada a mano (intro, game-over video,
+- CHANGELOG.md con sección 0.11.0 curada a mano (intro, game-over video,
   popover Videos, secreto del gato, cajas de balas, Cómo jugar, cheat grl66,
   puntería visual, líneas de game over negativas, favicon, rate limits VPS).
-- Version bump a 0.11.0 sin commit. Deploy lo ejecuta Ariel.
 
 ## Decisions and constraints
 
@@ -77,32 +77,27 @@ popover que abre arriba.
 
 ## Verification
 
-| Check | Result | Evidence |
-| --- | --- | --- |
-| `pnpm typecheck` | PASS | 0 errores (re-ejecutado post-fixes y post ammo-box) |
-| `pnpm test` | PASS | 39 files, 414/414 tests |
-| `pnpm lint` | PASS | exit 0 |
-| `pnpm format:check` | PASS | exit 0 |
-| `pnpm build` | PASS | dist/videos/ con 1,2,3,cat.mp4; dist/sprites/{cat-log,ammo-box}.png; dist/favicon.svg |
-| `trace.js 2026-12-30-intro-cinematic` | PASS | 8/8 REQ PASS, sin issues |
-| `status.js` | PASS | state: validated, 13/13 VAL PASS, 0 blockers |
-| Walkthroughs manuales en navegador | NOT EXECUTED | Pendientes del humano: intro completa, video 3 al perder, pickup del gato + teclado tras cerrar, cheat `grl66` en vivo, cajas de balas en 20 s |
+| Check                                 | Result | Evidence                                                                              |
+| ------------------------------------- | ------ | ------------------------------------------------------------------------------------- |
+| `pnpm typecheck`                      | PASS   | 0 errores (re-ejecutado post-fixes y post ammo-box)                                   |
+| `pnpm test`                           | PASS   | 39 files, 414/414 tests                                                               |
+| `pnpm lint`                           | PASS   | exit 0                                                                                |
+| `pnpm format:check`                   | PASS   | exit 0                                                                                |
+| `pnpm build`                          | PASS   | dist/videos/ con 1,2,3,cat.mp4; dist/sprites/{cat-log,ammo-box}.png; dist/favicon.svg |
+| `trace.js 2026-12-30-intro-cinematic` | PASS   | 8/8 REQ PASS, sin issues                                                              |
+| `status.js`                           | PASS   | state: merged, 13/13 VAL PASS, 0 blockers                                             |
+| Smoke en producción (Ariel)           | PASS   | 0.11.0 desplegada: "En prod todo está funcionando bien"                               |
 
 ## Next steps
 
-1. Ariel termina el deploy a Netlify (ya subió versión a 0.11.0).
-2. Post-deploy: smoke test en producción (intro, video 3, pickup del gato y teclado, cheat `grl66`, cajas de balas, envío de score sin 429).
-3. Si el smoke pasa: commit de cierre de specs + bump (`chore(specs): cerrar feature intro-cinematic` o el prefijo que Ariel prefiera) y marcar Phase 6 completa en `specs/constitution/roadmap.md` + state.md en `merged`.
-4. Opcional en una pasada posterior: test de UI del popover Videos (oculta/muestra el gato) que quedó declarado pero sin implementar (TASK-004.4).
+1. Commit de cierre de specs si el auto-committer no lo tomó: `docs(specs): cerrar phase 6 (intro cinematic)` sobre roadmap + state.md.
+2. Próxima fase del roadmap cuando Ariel la pida.
 
 ## Risks and blockers
 
-- El teclado tras cerrar el aviso del gato solo está verificado por diseño
-  (un solo dialog, sin reproductor anidado); falta confirmarlo en vivo.
-- Si el deploy aún no corrió, el sitio en producción sigue en 0.9.0/0.10.0
-  sin la intro; no confundir con un fallo de la feature.
-- `pnpm lint` deja 2 warnings no bloqueantes ya corregidos en la última pasada
-  (solo quedan los históricos si el validator los vio antes del fix).
+- Test de UI del popover "Videos" (oculta/muestra el gato) declarado en
+  TASK-004.4 pero sin implementar; la funcionalidad está cubierta por
+  VAL-007 por código y el smoke de Ariel en producción. Bajo riesgo.
 
 ## Resume checklist
 

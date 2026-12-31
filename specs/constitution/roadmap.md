@@ -41,9 +41,9 @@
 
 ## Phase 6 — Intro cinematic y narrativa
 
-- [ ] Spec SDD propia para la intro cinematic: guion que explica el origen (fondo del mar junto a vents hidrotermales, donde se encontró _sanguis roseus_) y cómo funciona la mutación del ADN.
-- [ ] Producción de los videos de intro con SandBase (cuenta de Ariel): máximo 3 clips de hasta 15 segundos cada uno.
-- [ ] Integración en el juego: reproducción al iniciar (con opción de saltar), respeta "reducir movimiento" y degrade con gracia si el video falla o falta.
+- [x] Spec SDD propia para la intro cinematic: guion que explica el origen (fondo del mar junto a vents hidrotermales, donde se encontró _sanguis roseus_) y cómo funciona la mutación del ADN.
+- [x] Producción de los videos de intro con SandBase (cuenta de Ariel): máximo 3 clips de hasta 15 segundos cada uno.
+- [x] Integración en el juego: reproducción al iniciar (con opción de saltar), respeta "reducir movimiento" y degrade con gracia si el video falla o falta.
 
 ## Phase 7 — Rediseño visual abisal
 

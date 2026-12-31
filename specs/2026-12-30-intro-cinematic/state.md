@@ -1,5 +1,5 @@
 ---
-state: validated
+state: merged
 feature: 2026-12-30-intro-cinematic
 branch:
 base: main
@@ -21,7 +21,8 @@ blockers: []
 - 2026-12-31: Ariel separó los dos pickups: el gato naranja solo cura 30 de vida; el data pad naranja solo desbloquea el video (aviso estilo bitácora, sin reproductor en el juego).
 - 2026-12-31: Ariel pidió pickup de balas (caja cada 20 s, máximo 6 a la vez) y que el popover Cómo jugar abra arriba.
 - 2026-12-31: Correcciones post-validación aprobadas por Ariel: auto-save de game over con guard por partida (no duplica entrada ni resetea remoteStatus), copy del aviso del gato movido a lore.ts con test de tono, helper duplicado playbackPolicy unificado.
+- 2026-12-31: Ariel confirmó el smoke test en producción de 0.11.0 (intro, video 3, secreto del gato, cheat, cajas de balas, envío de score). Feature merged.
 
 ## Próximos pasos
 
-- Commit del cierre + bump de versión y deploy (los ejecuta Ariel). Después: marcar Phase 6 completa en el roadmap y merged.
+- Feature merged: deploy 0.11.0 verificado por Ariel en producción (smoke OK). Sin acciones pendientes.
