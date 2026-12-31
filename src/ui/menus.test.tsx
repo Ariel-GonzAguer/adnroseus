@@ -78,7 +78,7 @@ describe("Lore copy", () => {
   it("StartMenu shows the shared short premise in a high-contrast paragraph", () => {
     render(<StartMenu onOpenSettings={() => {}} />);
     const premise = screen.getByTestId("start-premise");
-    expect(premise).toHaveTextContent("Sanguis roseus");
+    expect(premise).toHaveTextContent("Exterminarlo en el fondo es la única barrera.");
     expect(premise).toHaveTextContent(/tierra/);
     expect(premise).toHaveClass("text-zinc-100");
   });

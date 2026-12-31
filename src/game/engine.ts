@@ -202,6 +202,14 @@ export class GameScene extends Phaser.Scene {
   private lastCatSpawnAt = 0;
   /** Climate field logs still to collect this run: id + world position. */
   private climateLogs: Array<{ id: string; pos: { x: number; y: number } }> = [];
+  /**
+   * Hidden cat-video pickup: one per run, only until discovered in this
+   * browser (after that it stops spawning, like read field logs).
+   */
+  private catVideo: { pos: { x: number; y: number }; active: boolean } = {
+    pos: { x: -1, y: -1 },
+    active: false,
+  };
   /** Store subscription that toggles the Phaser keyboard (see create). */
   private unsubscribeKeyboard: (() => void) | null = null;
 
@@ -243,6 +251,7 @@ export class GameScene extends Phaser.Scene {
     if (store.phase !== "playing") store.start();
     store.setWave(this.manager.wave);
     this.spawnClimateLogs();
+    this.spawnCatVideo();
     // Phaser owns WASD/Space only while really playing (see keyboardEnabled):
     // typing in the game-over input or reading a field log gets the keys back.
     const keyboard = this.input.keyboard;
@@ -376,7 +385,6 @@ export class GameScene extends Phaser.Scene {
     const lookDx = mx + consumeLookDelta();
 
     this.player.dir = nextDir(this.player.dir, k.LEFT.isDown, k.RIGHT.isDown, lookDx, sens, dt);
-
     // Clamp the combined vector to length 1 (no diagonal speed-up).
     const len = Math.hypot(forward, strafe);
     if (len > 0) {

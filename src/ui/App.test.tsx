@@ -39,10 +39,12 @@ describe("App phase routing and accessibility", () => {
     fireEvent.click(screen.getByRole("button", { name: "Start" }));
     expect(useGameStore.getState().phase).toBe("intro");
     expect(screen.getByTestId("video-player")).toBeInTheDocument();
-    // Finishing the intro sequence starts the fresh run. The clip component
-    // remounts between clips; wait for the re-render before the last skip.
+    // Finishing the intro sequence starts the fresh run. The player shows
+    // all three acts (1, 2 and 3): skip through them and wait for each.
     fireEvent.click(screen.getByTestId("video-skip"));
     await screen.findByText("Acto II — Invasión marina");
+    fireEvent.click(screen.getByTestId("video-skip"));
+    await screen.findByText("Acto III — Amenaza terrestre");
     fireEvent.click(screen.getByTestId("video-skip"));
     await waitFor(() => expect(useGameStore.getState().phase).toBe("playing"));
   });

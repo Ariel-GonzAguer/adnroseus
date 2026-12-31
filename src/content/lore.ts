@@ -10,7 +10,7 @@
 
 /** Short premise shown on the start screen (<= 220 characters). */
 export const premiseShort =
-  "Sanguis roseus coloniza las chimeneas hidrotermales y devora la vida marina. Si muta para sobrevivir fuera del agua, llega a la costa y después a tierra. Exterminarlo en el fondo es la única barrera.";
+  "Exterminarlo en el fondo es la única barrera.";
 
 /**
  * Long premise written as a three-act script for the intro video
