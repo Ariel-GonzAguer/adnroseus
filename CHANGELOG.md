@@ -24,7 +24,7 @@
 
 ### Changed
 
-- Game-over flow reworked (post-release fix, 0.11.1 candidate): the act-3 video now plays right when the player dies (death -> intro with `introMode: "gameover"` set atomically) and the score submission screen appears after the video is skipped or finished. "Reintentar" starts a fresh run directly without replaying cinematics; the score is recorded at death time and survives to the score screen, and the death intro no longer snapshots a stale run.
+- Game-over flow reworked (0.11.1 candidate): the act-3 video no longer plays full-screen on death. It is now embedded half-screen inside the score submission screen itself (`src/ui/InlineVideo.tsx`), under the defeat copy and above the name input: autoplay with sound, muted fallback if the browser blocks it, native controls, never autoplaying under reduce-motion. Death goes straight to the score screen (score recorded at death time); "Reintentar" starts a fresh run directly without replaying cinematics, and the death flow no longer snapshots a stale run.
 
 - Shot aiming (tuning): hits are now visual - the shot only lands when the crosshair direction falls inside the organism's apparent body (`atan(0.3/distance)`, floored at ~1.1°); range reduced from 12 to 9 cells. Far-away targets can no longer be damaged from off-aim.
 - Game-over closing lines now convey the colony's advance (defeat framing) instead of hopeful resistance, matching the act 3 video.
