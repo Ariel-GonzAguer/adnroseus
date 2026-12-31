@@ -79,7 +79,6 @@ describe("Lore copy", () => {
     render(<StartMenu onOpenSettings={() => {}} />);
     const premise = screen.getByTestId("start-premise");
     expect(premise).toHaveTextContent("Exterminarlo en el fondo es la única barrera.");
-    expect(premise).toHaveTextContent(/tierra/);
     expect(premise).toHaveClass("text-zinc-100");
   });
 

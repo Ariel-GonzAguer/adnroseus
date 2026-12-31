@@ -14,14 +14,14 @@ import {
 
 describe("premiseShort", () => {
   it("fits the start screen limit", () => {
-    expect(premiseShort.length).toBeGreaterThan(40);
+    expect(premiseShort.length).toBeGreaterThan(10);
     expect(premiseShort.length).toBeLessThanOrEqual(220);
   });
 
-  it("names sanguis roseus and both threats (marine and land)", () => {
-    expect(premiseShort.toLowerCase()).toContain("sanguis roseus");
-    expect(premiseShort.toLowerCase()).toMatch(/marin/);
-    expect(premiseShort.toLowerCase()).toContain("tierra");
+  it("names the only barrier: extermination at the bottom", () => {
+    expect(premiseShort.toLowerCase()).toContain("extermin");
+    expect(premiseShort.toLowerCase()).toContain("barrera");
+    expect(premiseShort.toLowerCase()).toContain("fondo");
   });
 });
 

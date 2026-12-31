@@ -11,11 +11,13 @@ import { SettingsMenu } from "./ui/SettingsMenu";
 import { TouchControls } from "./ui/TouchControls";
 import { VersionBanner } from "./ui/VersionBanner";
 import { ClimateLogDialog } from "./ui/ClimateLogDialog";
+import { CatVideoDialog } from "./ui/CatVideoDialog";
 import { VideoPlayer } from "./ui/VideoPlayer";
 import { useGameStore } from "./stores/gameStore";
 import { useScoresStore } from "./stores/scoresStore";
 import { useSettingsStore } from "./stores/settingsStore";
 import { useClimateStore } from "./stores/climateStore";
+import { useCatVideoStore } from "./stores/catVideoStore";
 import { clearLocalRun, snapshotRun } from "./services/savedRun";
 import { markClipSeen } from "./services/seenVideos";
 import { introClips } from "./content/lore";
@@ -40,17 +42,22 @@ function App() {
   // Load the collected field-log progress once (per browser, localStorage).
   useEffect(() => {
     useClimateStore.getState().hydrate();
+    useCatVideoStore.getState().hydrate();
   }, []);
 
-  // Escape: close the open field log, then settings, then pause/resume.
-  // In intro, Escape aborts back to the menu.
+  // Escape: close the open field log or the cat video, then settings, then
+  // pause/resume. In intro, Escape aborts back to the menu.
   useEffect(() => {
     function onKeyDown(e: KeyboardEvent) {
       if (e.key !== "Escape") return;
       const store = useGameStore.getState();
       const climate = useClimateStore.getState();
+      const catVideo = useCatVideoStore.getState();
       if (climate.openLogId !== null) {
         climate.closeLog();
+        store.setReadingLog(false);
+      } else if (catVideo.open) {
+        catVideo.close();
         store.setReadingLog(false);
       } else if (store.phase === "intro") {
         store.abortIntro();
@@ -120,6 +127,7 @@ function App() {
       {introPlayer}
       {menus}
       <ClimateLogDialog />
+      <CatVideoDialog />
       {settingsOpen && <SettingsMenu onClose={closeSettings} />}
       <VersionBanner />
     </main>

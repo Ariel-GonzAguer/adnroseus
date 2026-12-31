@@ -23,6 +23,7 @@ import { CLIMATE_LOGS } from "../content/climateLogs";
 import { unreadLogs } from "../services/readLogs";
 import { rememberCatRescued } from "../services/catCounter";
 import { useClimateStore } from "../stores/climateStore";
+import { useCatVideoStore } from "../stores/catVideoStore";
 import { consumeLookDelta, externalInput } from "./touchInput";
 
 /** Player field of view. */
@@ -287,6 +288,7 @@ export class GameScene extends Phaser.Scene {
     this.handleShooting(delta);
     this.updateCat();
     this.updateClimateLogs();
+    this.updateCatVideo();
     this.pushMutations();
     this.draw();
   }
@@ -318,6 +320,32 @@ export class GameScene extends Phaser.Scene {
       useClimateStore.getState().openLog(log.id);
       useGameStore.getState().setReadingLog(true);
     }
+  }
+
+  /**
+   * Places the hidden cat-video pickup on a walkable cell (once per run,
+   * only while it has never been discovered in this browser).
+   */
+  private spawnCatVideo(): void {
+    this.catVideo = { pos: { x: -1, y: -1 }, active: false };
+    if (useCatVideoStore.getState().discovered) return;
+    const spots = pickupSpots(1, this.map, Math.random);
+    const spot = spots[0];
+    if (!spot) return; // nothing walkable (defensive): skip this run
+    this.catVideo = { pos: spot, active: true };
+  }
+
+  /**
+   * Collects the cat-video pickup on contact: marks the secret discovered
+   * (once per browser, counts as a rescued cat) and opens its dialog,
+   * freezing the game like a field log.
+   */
+  private updateCatVideo(): void {
+    if (!this.catVideo.active) return;
+    if (distance(this.catVideo.pos, this.player.pos) > LOG_PICKUP_RADIUS) return;
+    this.catVideo = { pos: { x: -1, y: -1 }, active: false };
+    useCatVideoStore.getState().discover();
+    useGameStore.getState().setReadingLog(true);
   }
 
   /**
@@ -480,6 +508,20 @@ export class GameScene extends Phaser.Scene {
         size: 0.42,
         anchor: "floor",
         ...(this.textures.exists("field-log") ? { tex: "field-log" } : {}),
+      });
+    }
+    // Hidden cat-video pickup: the ginger cat, slightly larger than the
+    // health cat so it reads as "the" cat, not a pickup.
+    if (this.catVideo.active) {
+      const dist = distance(this.catVideo.pos, this.player.pos);
+      sprites.push({
+        angleOffset: angleOffset(this.player.dir, this.player.pos, this.catVideo.pos),
+        dist,
+        color: 0xe8862f,
+        alpha: Math.min(1, 1.2 - dist / 12),
+        size: 0.55,
+        anchor: "floor",
+        ...(this.textures.exists("red-cat") ? { tex: "red-cat" } : {}),
       });
     }
     this.worldRenderer.drawWorld(this.player, sprites, {
