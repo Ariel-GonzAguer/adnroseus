@@ -228,7 +228,8 @@ describe("GameOverMenu", () => {
     expect(useScoresStore.getState().remoteStatus).toBe("idle");
     fireEvent.click(screen.getByRole("button", { name: "Reintentar" }));
     expect(useScoresStore.getState().remoteStatus).toBe("failed");
-    expect(useGameStore.getState().phase).toBe("playing");
+    // Reintentar goes through the intro now; the score flush already ran.
+    expect(useGameStore.getState().phase).toBe("intro");
   });
 
   it("shows the final score and wave", () => {

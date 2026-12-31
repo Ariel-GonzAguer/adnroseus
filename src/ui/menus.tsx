@@ -4,16 +4,21 @@
  * are fully keyboard-operable.
  */
 import { useEffect, useState } from "react";
+import type { PlayerClip } from "./VideoPlayer";
 import { useFocusTrap } from "./FocusTrap";
 import { Leaderboard } from "./Leaderboard";
 import { AmbientBackground } from "./AmbientBackground";
+import { VideoPlayer } from "./VideoPlayer";
 import { version } from "../constants/version";
 import { useGameStore } from "../stores/gameStore";
 import { latestEntry, useScoresStore } from "../stores/scoresStore";
 import { peekSavedRun } from "../services/savedRun";
 import { loadCatsRescued } from "../services/catCounter";
 import { loadCredentials, validateUsername } from "../services/pb";
-import { gameOverLine, premiseShort } from "../content/lore";
+import { loadSeenVideos, markClipSeen, CAT_VIDEO_ID } from "../services/seenVideos";
+import { cheatFeedback, feedCheatKey } from "../game/cheatCode";
+import { gameOverLine, introClips, premiseShort } from "../content/lore";
+import { catVideoTitle } from "../content/lore";
 import { climateGameOverLine, climateHook } from "../content/climateCopy";
 import { ClimateLogsButton, ClimateLogsList } from "./ClimateLogDialog";
 
@@ -117,11 +122,13 @@ function MenuPopover({
 }
 
 /** Popovers the menus can open (null = none). */
-type MenuPopoverKind = "leaderboard" | "logs";
+type MenuPopoverKind = "leaderboard" | "logs" | "videos";
 
 /**
- * Start screen: hero copy, play actions and the on-demand popovers
- * (leaderboard, field logs). Nothing data-heavy renders inline.
+ * Start screen: hero copy (centered per REQ-007), play actions and the
+ * on-demand popovers (leaderboard, field logs, videos). Typing the `grl66`
+ * cheat on a physical keyboard arms +60% max life for the next run
+ * (REQ-006, desktop only).
  *
  * @example
  * ```tsx
@@ -132,10 +139,47 @@ export function StartMenu({ onOpenSettings }: MenuProps) {
   const [saved] = useState(peekSavedRun);
   const [catsRescued] = useState(loadCatsRescued);
   const [popover, setPopover] = useState<MenuPopoverKind | null>(null);
+  // Single-slot video preview inside the popover (null = list view).
+  const [preview, setPreview] = useState<PlayerClip | null>(null);
+  const [seen, setSeen] = useState(isVideoSeenList);
+  const [cheatReady, setCheatReady] = useState(false);
+
+  // Cheat `grl66`: a rotating 5-key buffer fed by physical keydowns. Not
+  // shown anywhere in the UI until it fires (easter egg, desktop only).
+  useEffect(() => {
+    function onKeyDown(e: KeyboardEvent) {
+      if (e.key.length !== 1) return; // ignore Tab/Escape/modifiers
+      const hit = feedCheatKey(e.key);
+      if (hit) {
+        useGameStore.getState().armCheat();
+        setCheatReady(true);
+      }
+    }
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, []);
+
+  /** Re-reads the seen list when the popover reopens. */
+  function openVideos(): void {
+    setSeen(isVideoSeenList());
+    setPreview(null);
+    setPopover("videos");
+  }
+
+  /**
+   * Finishes a preview: marks the clip seen and returns to the popover list.
+   *
+   * @param id Clip id just watched or skipped.
+   */
+  function watchedPreview(id: string): void {
+    markClipSeen(id);
+    setSeen(isVideoSeenList());
+    setPreview(null);
+  }
 
   return (
     <Dialog title="Main menu" labelledBy="start-menu-title" wide>
-      <div className="flex w-full min-w-0 flex-col items-center gap-4 text-center lg:items-start lg:text-left">
+      <div className="flex w-full min-w-0 flex-col items-center gap-4 text-center">
         <p
           id="start-menu-title"
           className="font-display text-3xl text-sanguis-400 drop-shadow-[0_0_14px_rgba(255,77,109,0.55)] sm:text-4xl lg:text-5xl"
@@ -148,11 +192,11 @@ export function StartMenu({ onOpenSettings }: MenuProps) {
         <p data-testid="start-premise" className="max-w-md text-sm leading-relaxed text-zinc-100">
           {premiseShort}
         </p>
-        <div className="flex flex-col items-center gap-3 lg:items-start">
+        <div className="flex flex-col items-center gap-3">
           <button
             type="button"
             className={menuButton}
-            onClick={() => useGameStore.getState().start()}
+            onClick={() => useGameStore.getState().playIntro()}
           >
             Start
           </button>
@@ -165,7 +209,7 @@ export function StartMenu({ onOpenSettings }: MenuProps) {
               Continuar (wave {saved.wave} · {saved.score} pts)
             </button>
           )}
-          <div className="flex flex-wrap justify-center gap-3 lg:justify-start">
+          <div className="flex flex-wrap justify-center gap-3">
             <button type="button" className={secondaryButton} onClick={onOpenSettings}>
               Ajustes
             </button>
@@ -177,8 +221,16 @@ export function StartMenu({ onOpenSettings }: MenuProps) {
               Leaderboard
             </button>
             <ClimateLogsButton className={secondaryButton} onClick={() => setPopover("logs")} />
+            <button type="button" className={secondaryButton} onClick={openVideos}>
+              Videos
+            </button>
           </div>
         </div>
+        {cheatReady && (
+          <p data-testid="cheat-feedback" className="text-xs font-bold text-sanguis-300">
+            {cheatFeedback}
+          </p>
+        )}
         <p data-testid="cats-counter" className="text-xs text-bio-300/70">
           Gatos encontrados: {catsRescued}
         </p>
@@ -186,7 +238,7 @@ export function StartMenu({ onOpenSettings }: MenuProps) {
           WASD mover · mouse girar · Espacio disparar · Esc pausa
         </p>
       </div>
-      <footer className="mt-2 flex w-full flex-col items-center gap-1 text-xs text-bio-300/60">
+      <footer className="mt-2 flex w-full flex-col items-center gap-1 text-center text-xs text-bio-300/60">
         <span data-testid="app-version">v{version}</span>
         <span>
           creado por{" "}
@@ -224,8 +276,81 @@ export function StartMenu({ onOpenSettings }: MenuProps) {
           <ClimateLogsList />
         </MenuPopover>
       )}
+      {popover === "videos" &&
+        (preview ? (
+          <VideoPlayer
+            clips={[preview]}
+            onClose={() => watchedPreview(preview.id)}
+          />
+        ) : (
+          <MenuPopover
+            title="Videos"
+            labelledBy="videos-popover-title"
+            onClose={() => setPopover(null)}
+          >
+            <p id="videos-popover-title" className="font-display text-2xl text-bio-300">
+              Videos
+            </p>
+            <ul data-testid="videos-list" className="flex w-full flex-col gap-2 text-sm text-zinc-100">
+              {introClips.map((clip) => (
+                <li key={clip.id} className="flex items-center justify-between gap-3">
+                  <span>
+                    {clip.title}
+                    <span className="text-xs text-bio-300/70">
+                      {seen[clip.id] ? " · visto" : " · sin ver"}
+                    </span>
+                  </span>
+                  <button
+                    type="button"
+                    className={secondaryButton}
+                    data-testid={`video-play-${clip.id}`}
+                    onClick={() => setPreview(clip)}
+                  >
+                    Ver
+                  </button>
+                </li>
+              ))}
+              {seen[CAT_VIDEO_ID] && (
+                <li className="flex items-center justify-between gap-3">
+                  <span>
+                    {catVideoTitle}
+                    <span className="text-xs text-bio-300/70">
+                      {seen[CAT_VIDEO_ID] ? " · visto" : ""}
+                    </span>
+                  </span>
+                  <button
+                    type="button"
+                    className={secondaryButton}
+                    data-testid="video-play-cat"
+                    onClick={() =>
+                      setPreview({ id: CAT_VIDEO_ID, src: "videos/cat.mp4", title: catVideoTitle })
+                    }
+                  >
+                    Ver
+                  </button>
+                </li>
+              )}
+            </ul>
+          </MenuPopover>
+        ))}
     </Dialog>
   );
+}
+
+/**
+ * Reads every seen video id as a lookup map for the Videos popover.
+ *
+ * @returns Seen ids.
+ *
+ * @example
+ * ```ts
+ * isVideoSeenAll() // ["acto-1"]
+ * ```
+ */
+function isVideoSeenList(): Record<string, boolean> {
+  const map: Record<string, boolean> = {};
+  for (const id of loadSeenVideos()) map[id] = true;
+  return map;
 }
 
 /**
@@ -423,7 +548,7 @@ export function GameOverMenu({ onOpenSettings }: MenuProps) {
                   setLocalError(null);
                 }}
                 placeholder="Tu nombre"
-                className="rounded-[12px_6px_14px_8px/8px_14px_6px_12px] border border-bio-500/40 bg-abyss-950 px-3 py-2 text-zinc-100 placeholder:text-bio-300/40 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-bio-300"
+                className="rounded-[12px_6px_14px_8px/8px_14px_6px_12px] border border-bio-500/40 bg-abyss-950 px-3 py-2 text-zinc-100 placeholder:text-bio-300/40 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-bio-300"
               />
             </>
           )}
@@ -443,7 +568,7 @@ export function GameOverMenu({ onOpenSettings }: MenuProps) {
           className={menuButton}
           onClick={() => {
             flushRemote();
-            useGameStore.getState().start();
+            useGameStore.getState().playIntro();
           }}
         >
           Reintentar

@@ -3,7 +3,14 @@
  * content of the premise and the three acts in order.
  */
 import { describe, expect, it } from "vitest";
-import { gameOverLine, gameOverLines, premiseLong, premiseShort } from "./lore";
+import {
+  gameOverLine,
+  gameOverLines,
+  introClips,
+  premiseLong,
+  premiseShort,
+  startClips,
+} from "./lore";
 
 describe("premiseShort", () => {
   it("fits the start screen limit", () => {
@@ -70,5 +77,19 @@ describe("gameOverLines", () => {
     expect(gameOverLines).toContain(gameOverLine(0));
     expect(gameOverLines).toContain(gameOverLine(-4));
     expect(gameOverLines).toContain(gameOverLine(Number.NaN));
+  });
+});
+
+describe("introClips", () => {
+  it("lists the three acts in playback order with video paths and titles", () => {
+    expect(introClips.map((c) => c.id)).toEqual(["acto-1", "acto-2", "acto-3"]);
+    expect(introClips.map((c) => c.src)).toEqual(["videos/1.mp4", "videos/2.mp4", "videos/3.mp4"]);
+    for (const clip of introClips) {
+      expect(clip.title).toMatch(/^Acto [IV]+ — /);
+    }
+  });
+
+  it("startClips returns only acts 1 and 2 (act 3 plays at game over)", () => {
+    expect(startClips().map((c) => c.id)).toEqual(["acto-1", "acto-2"]);
   });
 });

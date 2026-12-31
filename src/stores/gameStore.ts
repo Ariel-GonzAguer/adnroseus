@@ -1,7 +1,8 @@
 import { create } from "zustand";
+import { CHEAT_MAX_LIFE } from "../game/cheatCode";
 
 /** Screen phases of a run. */
-export type GamePhase = "menu" | "playing" | "paused" | "gameOver";
+export type GamePhase = "menu" | "intro" | "playing" | "paused" | "gameOver";
 
 /** Player vitals and score for the current run. */
 export interface GameState {
@@ -48,6 +49,16 @@ export interface GameState {
   setMutations: (count: number) => void;
   /** Open/close the field-log reading mode (freezes gameplay while open). */
   setReadingLog: (reading: boolean) => void;
+  /** Arm the desktop `grl66` cheat: next started run gets +60% max life. */
+  armCheat: () => void;
+  /** Whether the `grl66` cheat is armed for the next started run. */
+  cheatLife: boolean;
+  /** Enter the intro cinematic: menu/gameOver -> intro (Start/Reintentar). */
+  playIntro: () => void;
+  /** Leave the intro and start a fresh run: intro -> playing. */
+  finishIntro: () => void;
+  /** Cancel the intro and go back to the menu: intro -> menu. */
+  abortIntro: () => void;
 }
 
 /** Initial values of a run. */
@@ -59,14 +70,22 @@ const INITIAL = {
   wave: 1,
   mutations: 0,
   readingLog: false,
+  cheatLife: false,
 } as const;
+
+/** Vitals for a fresh run, honoring the armed `grl66` cheat. */
+function freshVitals(cheat: boolean): { life: number; maxLife: number } {
+  const maxLife = cheat ? CHEAT_MAX_LIFE : INITIAL.maxLife;
+  return { life: maxLife, maxLife };
+}
 
 /** Legal phase transitions: from -> allowed destinations. */
 const TRANSITIONS: Record<GamePhase, readonly GamePhase[]> = {
-  menu: ["playing"],
+  menu: ["intro", "playing"],
+  intro: ["playing", "menu"],
   playing: ["paused", "gameOver", "menu"],
   paused: ["playing", "menu"],
-  gameOver: ["playing", "menu"],
+  gameOver: ["intro", "playing", "menu"],
 };
 
 /**
@@ -109,7 +128,9 @@ export const useGameStore = create<GameState>((set, get) => {
     ...INITIAL,
 
     start: () => {
-      if (transition("playing")) set({ ...INITIAL });
+      if (!transition("playing")) return;
+      const cheat = get().cheatLife;
+      set({ ...INITIAL, ...freshVitals(cheat), cheatLife: false });
     },
     restore: (saved) => {
       if (!transition("playing")) return;
@@ -180,5 +201,28 @@ export const useGameStore = create<GameState>((set, get) => {
       if (phase !== "playing" || reading === readingLog) return;
       set({ readingLog: reading });
     },
+
+    armCheat: () => set({ cheatLife: true }),
+
+    playIntro: () => {
+      const { phase } = get();
+      // From gameOver the run is already finished; from menu reset it so the
+      // intro is always followed by a fresh start. The armed cheat survives
+      // the reset: it applies to the run that starts after the intro.
+      if (phase === "menu" && transition("intro")) {
+        const cheat = get().cheatLife;
+        set({ ...INITIAL, cheatLife: cheat });
+      } else if (phase === "gameOver") {
+        transition("intro");
+      }
+    },
+
+    finishIntro: () => {
+      if (!transition("playing")) return;
+      const cheat = get().cheatLife;
+      set({ ...INITIAL, ...freshVitals(cheat), cheatLife: false });
+    },
+
+    abortIntro: () => transition("menu"),
   };
 });

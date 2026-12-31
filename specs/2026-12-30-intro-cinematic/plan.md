@@ -1,0 +1,59 @@
+# Plan
+
+## TASK-001 (REQ-001, REQ-002) — Fase `intro` en el store
+
+- [x] 1.0. Prompt del video del gato entregado a Ariel (SandBase, en inglés).
+
+- [x] 1.1. Agregar `"intro"` a `GamePhase` con transiciones `menu→intro`, `intro→playing`, `intro→menu` y `gameOver→intro`; actualizar `TRANSITIONS` y tests de transiciones.
+- [x] 1.2. Acciones nuevas en `gameStore`: `playIntro()` (menu/gameOver → intro, resetea run si viene de menu), `skipIntro()` / `finishIntro()` (intro → playing con partida nueva) y `abortIntro()` (intro → menu). Configurar la vida del cheat en el arranque desde `intro` (ver TASK-005).
+- [ ] 1.3. `App.tsx`: renderizar el reproductor cuando `phase === "intro"` en vez del StartMenu; el canvas no se monta en intro (igual que en menú).
+- [x] 1.4. Test: transiciones legales/ilegales de la fase `intro` (canTransition), y que `start()` clásico no rompa.
+
+## TASK-002 (REQ-001, REQ-002, REQ-003) — Reproductor accesible `VideoPlayer`
+
+- [ ] 2.1. Crear `src/ui/VideoPlayer.tsx`: dialog full-screen (rol dialog, aria-modal, focus trap), `<video>` con `playsInline`, fondo negro, título del acto, botón "Saltar" enfocable, botón "Ver video" para reproducción manual en reduce-motion/touch, y callback de cierre.
+- [ ] 2.2. Comportamiento de secuencia: props `clips` (lista de {src, título}), avanza al siguiente al terminar o Saltar; al agotar la lista llama `onDone`. Error de carga o archivo ausente → salta ese clip.
+- [ ] 2.3. Reduce-motion: no autoplay; muestra el copy del acto y botones Ver video/Saltar.
+- [ ] 2.4. Tests jsdom: secuencia y avance con Saltar, fallback por error, foco atrapado en el botón Saltar, títulos por clip.
+
+## TASK-003 (REQ-001) — Integración intro en Start/Reintentar
+
+- [ ] 3.1. `StartMenu`: el botón Start llama `playIntro()` (desktop) o `playIntro()` con reproducción manual en touch (mismo flujo, el reproductor decide autoplay).
+- [ ] 3.2. `GameOverMenu`: "Reintentar" llama `playIntro()`; el flujo de score remoto (flushRemote) queda intacto antes de la transición.
+- [ ] 3.3. Títulos de acto desde `src/content/lore.ts`: exportar `introClips` (1.mp4 "Acto I — El vent", 2.mp4 "Acto II — Invasión marina", 3.mp4 "Acto III — Amenaza terrestre").
+- [ ] 3.4. Test: Start lleva a intro; Reintentar lleva a intro; Escape en intro vuelve al menú.
+
+## TASK-004 (REQ-003, REQ-004) — Popover "Videos" y estado visto
+
+- [ ] 4.1. Servicio `src/services/seenVideos.ts` (patrón `readLogs`): marcar/consultar clips vistos y el descubrimiento del video del gato por id en localStorage (`adnroseus.seenVideos`), con test.
+- [ ] 4.2. Popover "Videos" en `StartMenu` (patrón MenuPopover): lista `introClips` + el video del gato solo si ya fue descubierto (`seenVideos`), cada uno con botón Ver y estado visto; reproducir usa el reproductor y al cerrar vuelve al popover.
+- [ ] 4.3. Marcar como visto al terminar o saltar un clip; reflejar el estado al reabrir el popover.
+- [ ] 4.4. Tests: toggle visto, descubrimiento del gato oculta/muestra la entrada del listado, y estado persistido.
+
+## TASK-005 (REQ-006) — Cheat `grl66` (+60% vida)
+
+- [ ] 5.1. Módulo puro `src/game/cheatCode.ts`: buffer rotante de 5 caracteres, `feedCheatKeys(key)` → true en `g r l 6 6`; constante `CHEAT_MAX_LIFE = 160`; test del buffer y del cálculo.
+- [ ] 5.2. `StartMenu`: listener `keydown` (desktop/no-touch) que alimenta el buffer; al acertar muestra feedback "Vida reforzada para la próxima partida" y habilita `cheatLife` en el store (no persistente).
+- [ ] 5.3. `gameStore`: campo `cheatLife: boolean` (o valor de maxLife calculado) que aplica en `finishIntro()/start()` para esa partida: maxLife 160, life 160; se limpia al recargar (no persiste).
+- [ ] 5.4. Tests: secuencia correcta activa, interrumpida no, buffer no interfiere con Tab/Enter/Escape.
+
+## TASK-006 (REQ-004, REQ-005) — Pickup del video del gato
+
+- [ ] 6.1. `src/content/lore.ts`: copy del gato (`catVideoTitle`, `catVideoText`, línea del popover) en voz de documento del mundo, sin reglas de agente.
+- [ ] 6.2. `src/game/pickup.ts`: pickup de tipo "cat-video" (uno por partida), reutilizando spawns de bitácoras; sprite con el gato existente como base visual.
+- [ ] 6.3. `engine.ts`: al contacto abre dialog de video del gato (`readingLog` congela el motor) y reproduce `cat.mp4`; al cerrar marca visto (`seenVideos`) y suma al contador de gatos (`catCounter` ya existe: verificar si conviene sumar ahí o al ver el video, documentar la decisión).
+- [ ] 6.4. Dialog sin `cat.mp4`: muestra `catVideoText` solo, sin errores de consola.
+- [ ] 6.5. Tests: pickup detecta contacto, estado visto persiste, contador suma una vez.
+
+## TASK-007 (REQ-007) — Menú principal centrado
+
+- [ ] 7.1. En `StartMenu` quitar la alineación `lg:items-start lg:text-left` y dejar todo centrado (botones, copy, footer incluidos), sin cambiar el orden ni el contenido.
+- [ ] 7.2. Verificar que la landing/otras vistas no se ven afectadas (solo StartMenu).
+- [ ] 7.3. Test visual/domenjonal: el contenedor principal usa clases de centrado (jsdom assertion de className).
+
+## TASK-008 (REQ-001, REQ-002, REQ-003, REQ-004, REQ-005, REQ-006, REQ-007) — Suite en verde y build
+
+- [ ] 8.1. `pnpm typecheck` sin errores.
+- [ ] 8.2. `pnpm test` completo en verde (incluye los tests nuevos).
+- [ ] 8.3. `pnpm lint` y `pnpm format`/`format:check` en 0.
+- [ ] 8.4. `pnpm build` pasa; verificar que los mp4 quedan en `dist/videos/`.

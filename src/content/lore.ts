@@ -31,6 +31,28 @@ export const gameOverLines: readonly string[] = [
   "Otra oleada frenada en el arrecife. El océano sigue siendo océano.",
 ];
 
+/** One intro clip: the video file and the act title shown over it. */
+export interface IntroClip {
+  /** Video url under `public/videos/`. */
+  src: string;
+  /** Act title rendered on the player (also the popover label). */
+  title: string;
+  /** Stable id for the seen-videos persistence. */
+  id: string;
+}
+
+/** The three intro acts, in playback order (1 and 2 at Start, 3 at game over). */
+export const introClips: readonly IntroClip[] = [
+  { id: "acto-1", src: "videos/1.mp4", title: "Acto I — El vent" },
+  { id: "acto-2", src: "videos/2.mp4", title: "Acto II — Invasión marina" },
+  { id: "acto-3", src: "videos/3.mp4", title: "Acto III — Amenaza terrestre" },
+];
+
+/** Title of the hidden cat-video secret, shown once discovered. */
+export const catVideoTitle = "El gato del laboratorio";
+
+
+
 /**
  * Picks a closing line for the wave reached. Deterministic, and every line
  * shows up across the first waves so the message rotates as runs vary.
@@ -47,4 +69,19 @@ export const gameOverLines: readonly string[] = [
 export function gameOverLine(wave: number): string {
   const safe = Number.isFinite(wave) ? Math.max(1, Math.floor(wave)) : 1;
   return gameOverLines[(safe - 1) % gameOverLines.length];
+}
+
+/**
+ * Intro clips that play at Start: act 1 followed by act 2 (act 3 plays on
+ * game over). Used by the intro player and the Videos popover.
+ *
+ * @returns The two opening clips in playback order.
+ *
+ * @example
+ * ```ts
+ * startClips() // [{ id: "acto-1", ... }, { id: "acto-2", ... }]
+ * ```
+ */
+export function startClips(): IntroClip[] {
+  return introClips.filter((clip) => clip.id !== "acto-3");
 }

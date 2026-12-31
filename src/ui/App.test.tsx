@@ -1,4 +1,4 @@
-import { act, render, screen, fireEvent } from "@testing-library/react";
+import { act, render, screen, fireEvent, waitFor } from "@testing-library/react";
 import { beforeEach, describe, expect, it } from "vitest";
 import { createCanvas } from "@napi-rs/canvas";
 
@@ -34,10 +34,26 @@ describe("App phase routing and accessibility", () => {
     expect(screen.getByRole("button", { name: "Start" })).toBeInTheDocument();
   });
 
-  it("starts the game with the Start button", async () => {
+  it("starts the intro with the Start button, and the run after it", async () => {
     render(<App />);
     fireEvent.click(screen.getByRole("button", { name: "Start" }));
-    expect(useGameStore.getState().phase).toBe("playing");
+    expect(useGameStore.getState().phase).toBe("intro");
+    expect(screen.getByTestId("video-player")).toBeInTheDocument();
+    // Finishing the intro sequence starts the fresh run. The clip component
+    // remounts between clips; wait for the re-render before the last skip.
+    fireEvent.click(screen.getByTestId("video-skip"));
+    await screen.findByText("Acto II — Invasión marina");
+    fireEvent.click(screen.getByTestId("video-skip"));
+    await waitFor(() => expect(useGameStore.getState().phase).toBe("playing"));
+  });
+
+  it("aborts the intro with Escape back to the menu", () => {
+    render(<App />);
+    fireEvent.click(screen.getByRole("button", { name: "Start" }));
+    expect(useGameStore.getState().phase).toBe("intro");
+    fireEvent(window, new window.KeyboardEvent("keydown", { key: "Escape" }));
+    expect(useGameStore.getState().phase).toBe("menu");
+    expect(screen.queryByTestId("video-player")).not.toBeInTheDocument();
   });
 
   it("pauses with Escape and resumes with Escape", () => {

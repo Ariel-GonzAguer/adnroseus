@@ -3,15 +3,21 @@ import { canTransition, useGameStore } from "./gameStore";
 
 describe("canTransition", () => {
   it("allows only legal phase transitions", () => {
+    expect(canTransition("menu", "intro")).toBe(true);
     expect(canTransition("menu", "playing")).toBe(true);
+    expect(canTransition("intro", "playing")).toBe(true);
+    expect(canTransition("intro", "menu")).toBe(true);
     expect(canTransition("playing", "paused")).toBe(true);
     expect(canTransition("paused", "playing")).toBe(true);
     expect(canTransition("playing", "gameOver")).toBe(true);
+    expect(canTransition("gameOver", "intro")).toBe(true);
     expect(canTransition("gameOver", "playing")).toBe(true);
     expect(canTransition("gameOver", "menu")).toBe(true);
 
     expect(canTransition("menu", "paused")).toBe(false);
     expect(canTransition("menu", "gameOver")).toBe(false);
+    expect(canTransition("intro", "paused")).toBe(false);
+    expect(canTransition("intro", "gameOver")).toBe(false);
     expect(canTransition("paused", "gameOver")).toBe(false);
     expect(canTransition("gameOver", "paused")).toBe(false);
   });
@@ -106,5 +112,72 @@ describe("useGameStore", () => {
     useGameStore.getState().addScore(100);
     useGameStore.getState().addScore(-50);
     expect(useGameStore.getState().score).toBe(100);
+  });
+
+  it("playIntro moves menu -> intro and resets vitals; finishIntro starts a fresh run", () => {
+    useGameStore.setState({ score: 999, wave: 5, life: 12 });
+    useGameStore.getState().playIntro();
+    expect(useGameStore.getState().phase).toBe("intro");
+    expect(useGameStore.getState().score).toBe(0); // fresh run prepared
+
+    useGameStore.getState().finishIntro();
+    const s = useGameStore.getState();
+    expect(s.phase).toBe("playing");
+    expect(s.life).toBe(100);
+    expect(s.score).toBe(0);
+    expect(s.wave).toBe(1);
+  });
+
+  it("playIntro from gameOver keeps score, finishIntro resets for the new run", () => {
+    useGameStore.setState({ phase: "gameOver", score: 700, wave: 4 });
+    useGameStore.getState().playIntro();
+    expect(useGameStore.getState().phase).toBe("intro");
+    expect(useGameStore.getState().score).toBe(700); // game-over screen keeps its score
+
+    useGameStore.getState().finishIntro();
+    const s = useGameStore.getState();
+    expect(s.phase).toBe("playing");
+    expect(s.score).toBe(0);
+  });
+
+  it("abortIntro returns to the menu without starting a run", () => {
+    useGameStore.getState().playIntro();
+    useGameStore.getState().abortIntro();
+    expect(useGameStore.getState().phase).toBe("menu");
+    expect(useGameStore.getState().life).toBe(100);
+  });
+
+  it("the grl66 cheat grants maxLife 160 for the next started run only", () => {
+    useGameStore.getState().armCheat();
+    useGameStore.getState().playIntro();
+    useGameStore.getState().finishIntro();
+    let s = useGameStore.getState();
+    expect(s.maxLife).toBe(160);
+    expect(s.life).toBe(160);
+
+    // Cheats are one-shot: the next run is back to normal.
+    useGameStore.getState().gameOver();
+    useGameStore.getState().playIntro();
+    useGameStore.getState().finishIntro();
+    s = useGameStore.getState();
+    expect(s.maxLife).toBe(100);
+    expect(s.life).toBe(100);
+  });
+
+  it("the cheat does not survive a page reload (fresh store state is clean)", () => {
+    // Direct state set mimics a fresh module load: no cheat armed.
+    useGameStore.setState({ phase: "menu", cheatLife: false });
+    useGameStore.getState().start();
+    expect(useGameStore.getState().maxLife).toBe(100);
+  });
+
+  it("start() honors an armed cheat without the intro too", () => {
+    useGameStore.getState().armCheat();
+    useGameStore.getState().start();
+    const s = useGameStore.getState();
+    expect(s.phase).toBe("playing");
+    expect(s.maxLife).toBe(160);
+    expect(s.life).toBe(160);
+    expect(useGameStore.getState().cheatLife).toBe(false);
   });
 });

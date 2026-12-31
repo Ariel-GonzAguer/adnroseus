@@ -1,7 +1,8 @@
 /**
  * Root page: routes game phases to menus and the game canvas. Menus are
  * accessible overlays; Escape toggles pause; finishing a run auto-saves the
- * score to the local leaderboard.
+ * score to the local leaderboard. The intro phase (Phase 6) plays the
+ * cinematic clips between menu/gameOver and playing.
  */
 import { useEffect, useRef, useState } from "react";
 import { GameCanvas } from "./ui/GameCanvas";
@@ -10,11 +11,14 @@ import { SettingsMenu } from "./ui/SettingsMenu";
 import { TouchControls } from "./ui/TouchControls";
 import { VersionBanner } from "./ui/VersionBanner";
 import { ClimateLogDialog } from "./ui/ClimateLogDialog";
+import { VideoPlayer } from "./ui/VideoPlayer";
 import { useGameStore } from "./stores/gameStore";
 import { useScoresStore } from "./stores/scoresStore";
 import { useSettingsStore } from "./stores/settingsStore";
 import { useClimateStore } from "./stores/climateStore";
 import { clearLocalRun, snapshotRun } from "./services/savedRun";
+import { markClipSeen } from "./services/seenVideos";
+import { introClips } from "./content/lore";
 
 /**
  * Root component of the app.
@@ -39,6 +43,7 @@ function App() {
   }, []);
 
   // Escape: close the open field log, then settings, then pause/resume.
+  // In intro, Escape aborts back to the menu.
   useEffect(() => {
     function onKeyDown(e: KeyboardEvent) {
       if (e.key !== "Escape") return;
@@ -47,6 +52,8 @@ function App() {
       if (climate.openLogId !== null) {
         climate.closeLog();
         store.setReadingLog(false);
+      } else if (store.phase === "intro") {
+        store.abortIntro();
       } else if (settingsOpen) {
         setSettingsOpen(false);
       } else if (store.phase === "playing") {
@@ -68,9 +75,13 @@ function App() {
     clearLocalRun();
   }, [phase, score, wave]);
 
-  // Snapshot the run when pausing or leaving to the menu (Continuar support).
+  // Snapshot the run when pausing or leaving to the menu/intro (Continuar
+  // support): the intro can be aborted back to the menu with Escape.
   useEffect(() => {
-    if (prevPhase.current === "playing" && (phase === "paused" || phase === "menu")) {
+    if (
+      prevPhase.current === "playing" &&
+      (phase === "paused" || phase === "menu" || phase === "intro")
+    ) {
       snapshotRun();
     }
     prevPhase.current = phase;
@@ -78,6 +89,18 @@ function App() {
 
   const openSettings = () => setSettingsOpen(true);
   const closeSettings = () => setSettingsOpen(false);
+
+  /** Marks a finished or skipped intro clip as seen for the Videos list. */
+  const markSeen = (id: string) => markClipSeen(id);
+
+  const introPlayer =
+    phase === "intro" ? (
+      <VideoPlayer
+        clips={introClips}
+        onClose={() => useGameStore.getState().finishIntro()}
+        onClipWatched={markSeen}
+      />
+    ) : null;
 
   const menus =
     phase === "menu" ? (
@@ -92,8 +115,9 @@ function App() {
     <main
       className={`relative h-dvh w-full overflow-hidden bg-black ${highContrast ? "high-contrast" : ""} ${reduceMotion ? "reduce-motion" : ""}`}
     >
-      {phase !== "menu" && <GameCanvas />}
+      {phase !== "menu" && phase !== "intro" && <GameCanvas />}
       {phase === "playing" && <TouchControls />}
+      {introPlayer}
       {menus}
       <ClimateLogDialog />
       {settingsOpen && <SettingsMenu onClose={closeSettings} />}
