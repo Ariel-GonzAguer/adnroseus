@@ -232,16 +232,16 @@ describe("OrganismManager", () => {
   });
 });
 
-describe("applyShot tuning (narrow cone + range)", () => {
+describe("applyShot tuning (visual body hitbox + range)", () => {
   const FOV = Math.PI / 3;
   const open: WorldMap = Array.from({ length: 20 }, () => Array.from({ length: 20 }, () => 0));
   const player = { x: 10.5, y: 10.5 };
 
-  it("misses a target 15° off the aim (cone is +-10°)", () => {
+  it("misses a target 11° off the aim at distance 6 (body subtends ~2.9°)", () => {
     const manager = new OrganismManager(open);
     manager.spawnWave();
     const wide = manager.all[0];
-    const angle = (15 * Math.PI) / 180;
+    const angle = (11 * Math.PI) / 180;
     wide.pos = { x: player.x + 6 * Math.cos(angle), y: player.y + 6 * Math.sin(angle) };
     const before = wide.life;
 
@@ -249,11 +249,23 @@ describe("applyShot tuning (narrow cone + range)", () => {
     expect(wide.life).toBe(before);
   });
 
-  it("hits a target close to the aim (8° off)", () => {
+  it("misses a target 5° off the aim at distance 6", () => {
+    const manager = new OrganismManager(open);
+    manager.spawnWave();
+    const wide = manager.all[0];
+    const angle = (5 * Math.PI) / 180;
+    wide.pos = { x: player.x + 6 * Math.cos(angle), y: player.y + 6 * Math.sin(angle) };
+    const before = wide.life;
+
+    expect(manager.applyShot(player, 0, FOV, 5)).toBe(0);
+    expect(wide.life).toBe(before);
+  });
+
+  it("hits a target near the aim (1° off at distance 6, inside the body)", () => {
     const manager = new OrganismManager(open);
     manager.spawnWave();
     const target = manager.all[0];
-    const angle = (8 * Math.PI) / 180;
+    const angle = (1 * Math.PI) / 180;
     target.pos = { x: player.x + 6 * Math.cos(angle), y: player.y + 6 * Math.sin(angle) };
     const before = target.life;
 
@@ -261,11 +273,24 @@ describe("applyShot tuning (narrow cone + range)", () => {
     expect(target.life).toBeLessThan(before);
   });
 
-  it("does not reach targets beyond SHOT_RANGE (13 cells)", () => {
+  it("hits a very close target slightly off-aim (body fills the view up close)", () => {
+    const manager = new OrganismManager(open);
+    manager.spawnWave();
+    const target = manager.all[0];
+    // 4° off at distance 0.8: atan(0.3/0.8) ≈ 20.5° covers it.
+    const angle = (4 * Math.PI) / 180;
+    target.pos = { x: player.x + 0.8 * Math.cos(angle), y: player.y + 0.8 * Math.sin(angle) };
+    const before = target.life;
+
+    expect(manager.applyShot(player, 0, FOV, 5)).toBe(1);
+    expect(target.life).toBeLessThan(before);
+  });
+
+  it("does not reach targets beyond SHOT_RANGE (10 cells)", () => {
     const manager = new OrganismManager(open);
     manager.spawnWave();
     const far = manager.all[0];
-    far.pos = { x: player.x + 13, y: player.y };
+    far.pos = { x: player.x + 10, y: player.y };
     const before = far.life;
 
     expect(manager.applyShot(player, 0, FOV, 5)).toBe(0);
