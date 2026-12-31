@@ -141,15 +141,20 @@ export function VideoPlayer({
         </button>
       </div>
       {showHint && (
-        <p className="max-w-xl self-center px-6 pb-2 text-center text-sm text-zinc-100" data-testid="video-player-hint">
+        <p
+          className="max-w-xl self-center px-6 pb-2 text-center text-sm text-zinc-100"
+          data-testid="video-player-hint"
+        >
           {showHint}
         </p>
       )}
       <div className="relative flex flex-1 items-center justify-center overflow-hidden">
         {failed ? (
-          <p className="max-w-md px-6 text-center text-sm text-zinc-100" data-testid="video-missing">
-            El video no está disponible ahora. La historia sigue igual:{" "}
-            {clip.title.toLowerCase()}.
+          <p
+            className="max-w-md px-6 text-center text-sm text-zinc-100"
+            data-testid="video-missing"
+          >
+            El video no está disponible ahora. La historia sigue igual: {clip.title.toLowerCase()}.
           </p>
         ) : (
           <video

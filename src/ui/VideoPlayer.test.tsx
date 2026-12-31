@@ -110,9 +110,7 @@ describe("VideoPlayer", () => {
   });
 
   it("renders the narrative hint when provided", () => {
-    render(
-      <VideoPlayer clips={clips} onClose={() => {}} showHint="El gato hizo guardia." />,
-    );
+    render(<VideoPlayer clips={clips} onClose={() => {}} showHint="El gato hizo guardia." />);
     expect(screen.getByTestId("video-player-hint")).toHaveTextContent("El gato hizo guardia.");
   });
 

@@ -55,5 +55,10 @@
 
 - [x] 8.1. `pnpm typecheck` sin errores.
 - [x] 8.2. `pnpm test` completo en verde (404/404, incluidos los tests nuevos).
-- [ ] 8.3. `pnpm lint` y `pnpm format`/`format:check` en 0.
+- [x] 8.3. `pnpm lint` y `pnpm format`/`format:check` en 0.
 - [ ] 8.4. `pnpm build` pasa; verificar que los mp4 quedan en `dist/videos/`.
+
+## TASK-009 (REQ-008) — Popover "Cómo jugar" con límites
+
+- [x] 9.1. Botón "Cómo jugar" en `StartMenu` que abre un MenuPopover con objetivo, controles desktop/móvil, elementos del mapa y límites del leaderboard (5 scores/min, nombre 2-30 chars, top 10).
+- [x] 9.2. Test: el popover abre, contiene las secciones y cierra con Escape.

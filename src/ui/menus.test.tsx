@@ -72,6 +72,22 @@ describe("StartMenu", () => {
     fireEvent(window, new window.KeyboardEvent("keydown", { key: "Escape" }));
     expect(screen.queryByTestId("climate-logs-list")).not.toBeInTheDocument();
   });
+
+  it("opens the how-to-play popover with instructions and limits, closes with Escape", () => {
+    render(<StartMenu onOpenSettings={() => {}} />);
+    expect(screen.queryByTestId("howto-body")).not.toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "Cómo jugar" }));
+    const body = screen.getByTestId("howto-body");
+    expect(body).toHaveTextContent("Objetivo");
+    expect(body).toHaveTextContent("Controles");
+    expect(body).toHaveTextContent("WASD");
+    expect(body).toHaveTextContent("Límites del leaderboard");
+    expect(body).toHaveTextContent("5 scores por minuto");
+    expect(body).toHaveTextContent("2 a 30 caracteres");
+    expect(body).toHaveTextContent("10 posiciones");
+    fireEvent(window, new window.KeyboardEvent("keydown", { key: "Escape" }));
+    expect(screen.queryByTestId("howto-body")).not.toBeInTheDocument();
+  });
 });
 
 describe("Lore copy", () => {

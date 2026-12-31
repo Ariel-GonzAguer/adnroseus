@@ -48,6 +48,10 @@
 
 - [ ] Navegación solo por teclado: foco atrapado, Saltar alcanzable y operable con Enter/Espacio, Escape vuelve al estado previo; aria-modal y nombre accesible correctos.
 
+### VAL-012 (REQ-008) — Walkthrough Cómo jugar
+
+- [ ] Menú principal → Cómo jugar: se ven objetivo, controles, elementos del mapa y los límites del leaderboard; cierra con Escape/Cerrar y el foco vuelve al menú.
+
 ## Results
 
 | VAL     | Resultado    | Evidencia |
@@ -63,6 +67,7 @@
 | VAL-009 | NOT EXECUTED | -         |
 | VAL-010 | NOT EXECUTED | -         |
 | VAL-011 | NOT EXECUTED | -         |
+| VAL-012 | NOT EXECUTED | -         |
 
 ## Definition of done
 

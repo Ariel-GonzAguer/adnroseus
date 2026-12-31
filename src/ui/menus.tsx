@@ -122,7 +122,7 @@ function MenuPopover({
 }
 
 /** Popovers the menus can open (null = none). */
-type MenuPopoverKind = "leaderboard" | "logs" | "videos";
+type MenuPopoverKind = "leaderboard" | "logs" | "videos" | "howto";
 
 /**
  * Start screen: hero copy (centered per REQ-007), play actions and the
@@ -164,6 +164,11 @@ export function StartMenu({ onOpenSettings }: MenuProps) {
     setSeen(isVideoSeenList());
     setPreview(null);
     setPopover("videos");
+  }
+
+  /** Opens the how-to-play popover with instructions and limits. */
+  function openHowTo(): void {
+    setPopover("howto");
   }
 
   /**
@@ -212,6 +217,9 @@ export function StartMenu({ onOpenSettings }: MenuProps) {
           <div className="flex flex-wrap justify-center gap-3">
             <button type="button" className={secondaryButton} onClick={onOpenSettings}>
               Ajustes
+            </button>
+            <button type="button" className={secondaryButton} onClick={openHowTo}>
+              Cómo jugar
             </button>
             <button
               type="button"
@@ -276,12 +284,78 @@ export function StartMenu({ onOpenSettings }: MenuProps) {
           <ClimateLogsList />
         </MenuPopover>
       )}
+      {popover === "howto" && (
+        <MenuPopover
+          title="Cómo jugar"
+          labelledBy="howto-popover-title"
+          onClose={() => setPopover(null)}
+        >
+          <p id="howto-popover-title" className="font-display text-2xl text-bio-300">
+            Cómo jugar
+          </p>
+          <div
+            data-testid="howto-body"
+            className="flex w-full flex-col gap-4 text-left text-sm text-zinc-100"
+          >
+            <section>
+              <p className="font-bold text-bio-300">Objetivo</p>
+              <p className="mt-1 leading-relaxed">
+                Sanguis roseus, la colonia rosada del fondo abisal, se reproduce por oleadas. Si
+                sobreviven y mutan, llegan a la costa y después a tierra. Tu trabajo es que eso no
+                pase: exterminá cada oleada en el arrecife antes de que avance.
+              </p>
+            </section>
+            <section>
+              <p className="font-bold text-bio-300">Controles</p>
+              <ul className="mt-1 space-y-1 leading-relaxed">
+                <li>
+                  Desktop: WASD o flechas para moverse, mouse para girar, click o Espacio para
+                  disparar.
+                </li>
+                <li>Esc pausa y reanuda.</li>
+                <li>
+                  Móvil: joystick virtual a la izquierda, arrastrá a la derecha para mirar, botón
+                  para disparar.
+                </li>
+              </ul>
+            </section>
+            <section>
+              <p className="font-bold text-bio-300">En el mapa</p>
+              <ul className="mt-1 space-y-1 leading-relaxed">
+                <li>
+                  El gato naranja cura 30 de vida al tocarlo; aparece cada tanto y también lo
+                  encontrás como secreto.
+                </li>
+                <li>
+                  Las bitácoras de campo suman contexto y datos reales; quedan guardadas en tu
+                  navegador.
+                </li>
+                <li>
+                  La mira es precisa: el disparo pega solo si la cruz está sobre el organismo. De
+                  cerca es más tolerante, de lejos hay que apuntar.
+                </li>
+              </ul>
+            </section>
+            <section>
+              <p className="font-bold text-bio-300">Límites del leaderboard</p>
+              <ul className="mt-1 space-y-1 leading-relaxed">
+                <li>Podés enviar hasta 5 scores por minuto al leaderboard global.</li>
+                <li>
+                  El envío usa tu nombre: 2 a 30 caracteres (letras, números, espacio, _ o -).
+                </li>
+                <li>
+                  Si el servidor pide espera, el mensaje te avisa; probá de nuevo en unos minutos.
+                  Tu score queda guardado localmente igual.
+                </li>
+                <li>El top visible es de 10 posiciones.</li>
+              </ul>
+            </section>
+          </div>
+        </MenuPopover>
+      )}
       {popover === "videos" &&
         (preview ? (
-          <VideoPlayer
-            clips={[preview]}
-            onClose={() => watchedPreview(preview.id)}
-          />
+          <VideoPlayer clips={[preview]} onClose={() => watchedPreview(preview.id)} />
         ) : (
           <MenuPopover
             title="Videos"
@@ -291,7 +365,10 @@ export function StartMenu({ onOpenSettings }: MenuProps) {
             <p id="videos-popover-title" className="font-display text-2xl text-bio-300">
               Videos
             </p>
-            <ul data-testid="videos-list" className="flex w-full flex-col gap-2 text-sm text-zinc-100">
+            <ul
+              data-testid="videos-list"
+              className="flex w-full flex-col gap-2 text-sm text-zinc-100"
+            >
               {introClips.map((clip) => (
                 <li key={clip.id} className="flex items-center justify-between gap-3">
                   <span>

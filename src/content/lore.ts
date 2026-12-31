@@ -9,8 +9,7 @@
  */
 
 /** Short premise shown on the start screen (<= 220 characters). */
-export const premiseShort =
-  "Exterminarlo en el fondo es la única barrera.";
+export const premiseShort = "Exterminarlo en el fondo es la única barrera.";
 
 /**
  * Long premise written as a three-act script for the intro video
@@ -50,8 +49,6 @@ export const introClips: readonly IntroClip[] = [
 
 /** Title of the hidden cat-video secret, shown once discovered. */
 export const catVideoTitle = "El gato del laboratorio";
-
-
 
 /**
  * Picks a closing line for the wave reached. Deterministic, and every line

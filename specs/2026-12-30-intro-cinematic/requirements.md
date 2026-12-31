@@ -94,6 +94,16 @@ Todo el texto y los botones del menú principal quedan centrados (verticalmente 
 - [ ] La jerarquía y el orden de los elementos no cambian; solo la alineación.
 - [ ] El resto de los menús (pausa, game over, settings) mantiene su alineación actual.
 
+### REQ-008 — Botón "Cómo jugar" con instrucciones y límites
+
+El menú principal agrega un botón "Cómo jugar" que abre un popover (patrón MenuPopover) con: objetivo del juego, controles de desktop y móvil, qué hay en el mapa (gato de curación, bitácoras, puntería precisa) y los límites del leaderboard (5 scores por minuto, nombre de 2 a 30 caracteres, top de 10 posiciones, comportamiento si el servidor pide espera). Cerrable con Escape o Cerrar, foco atrapado.
+
+**Acceptance criteria**:
+
+- [ ] El menú principal muestra "Cómo jugar" entre las acciones, operable por teclado.
+- [ ] El popover explica objetivo, controles, elementos del mapa y los límites del leaderboard en texto claro para el jugador.
+- [ ] Cierra con Escape o el botón Cerrar y devuelve el foco al menú.
+
 ## Assumptions
 
 - El reproductor es un componente React nuevo (`src/ui/VideoPlayer.tsx`) con `<video>` nativo; sin libs nuevas. `playsInline` para móvil, `preload="metadata"`.
