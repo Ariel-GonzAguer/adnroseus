@@ -12,6 +12,7 @@
 const CACHE_NAME = "adn-shell-v7";
 const PRECACHE = [
   "offline.html",
+  "favicon.svg",
   "fonts/press-start-2p-latin.woff2",
   "sprites/sanguis-drifter.png",
   "sprites/sanguis-spiker.png",

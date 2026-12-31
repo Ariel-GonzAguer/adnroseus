@@ -56,7 +56,7 @@
 - [x] 8.1. `pnpm typecheck` sin errores.
 - [x] 8.2. `pnpm test` completo en verde (404/404, incluidos los tests nuevos).
 - [x] 8.3. `pnpm lint` y `pnpm format`/`format:check` en 0.
-- [ ] 8.4. `pnpm build` pasa; verificar que los mp4 quedan en `dist/videos/`.
+- [x] 8.4. `pnpm build` pasa; verificar que los mp4 quedan en `dist/videos/` (1, 2, 3 y cat) y el favicon.svg en dist/.
 
 ## TASK-009 (REQ-008) — Popover "Cómo jugar" con límites
 

@@ -1,5 +1,5 @@
 ---
-state: implementing
+state: validating
 feature: 2026-12-30-intro-cinematic
 branch:
 base: main
@@ -22,4 +22,4 @@ blockers: []
 
 ## Próximos pasos
 
-- Build final (TASK-008.4), validación independiente, changelog y merge.
+- Esperando resultado del validator; luego validated -> changelog listo -> pedir aprobación de commit/merge a Ariel.
