@@ -21,9 +21,10 @@
 
 - How-to-play popover (REQ-008): "Cómo jugar" button on the main menu explaining the goal, desktop/mobile controls, map pickups and the leaderboard limits (5 scores per minute, 2-30 character names, top 10). Long popovers open scrolled to the top (`startAtTop`), not at the Cerrar button.
 - Desktop cheat (REQ-006): typing `grl66` on the main menu arms +60% max life for the next run (maxLife 160, `src/game/cheatCode.ts`, one-shot, not persisted) with brief on-menu feedback; keyboard-only, no mobile trigger.
-- Desktop cheat (REQ-006): typing `grl66` on the main menu arms +60% max life for the next run (maxLife 160, `src/game/cheatCode.ts`, one-shot, not persisted) with brief on-menu feedback; keyboard-only, no mobile trigger.
 
 ### Changed
+
+- Game-over flow reworked (post-release fix, 0.11.1 candidate): the act-3 video now plays right when the player dies (death -> intro with `introMode: "gameover"` set atomically) and the score submission screen appears after the video is skipped or finished. "Reintentar" starts a fresh run directly without replaying cinematics; the score is recorded at death time and survives to the score screen, and the death intro no longer snapshots a stale run.
 
 - Shot aiming (tuning): hits are now visual - the shot only lands when the crosshair direction falls inside the organism's apparent body (`atan(0.3/distance)`, floored at ~1.1°); range reduced from 12 to 9 cells. Far-away targets can no longer be damaged from off-aim.
 - Game-over closing lines now convey the colony's advance (defeat framing) instead of hopeful resistance, matching the act 3 video.
@@ -33,7 +34,7 @@
 
 ### Tests
 
-- 414 tests in 39 files (+52): intro phase transitions and cheat vitals in the store, video player sequence/skip/manual/fallback, seen-videos persistence, cat-video store/discovery/notice, how-to popover content and ammo-box spawn/cap/refill. typecheck/lint/format/build all clean.
+- 415 tests in 39 files (+53): intro phase transitions and cheat vitals in the store, video player sequence/skip/manual/fallback, seen-videos persistence, cat-video store/discovery/notice, how-to popover content and ammo-box spawn/cap/refill, death-to-cinematic flow. typecheck/lint/format/build all clean.
 
 ### Notes
 
