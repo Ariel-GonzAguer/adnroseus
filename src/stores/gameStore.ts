@@ -55,6 +55,8 @@ export interface GameState {
   cheatLife: boolean;
   /** Which intro sequence plays: opening acts (start) or the game-over act. */
   introMode: "start" | "gameover";
+  /** Score:wave key already recorded to the leaderboard this run (null = none). */
+  recordedRun: string | null;
   /** Enter the intro cinematic: menu/gameOver -> intro (Start/Reintentar). */
   playIntro: (mode?: "start" | "gameover") => void;
   /** Leave the intro: gameover mode returns to the menu, start starts fresh. */
@@ -74,6 +76,7 @@ const INITIAL = {
   readingLog: false,
   cheatLife: false,
   introMode: "start",
+  recordedRun: null,
 } as const;
 
 /** Vitals for a fresh run, honoring the armed `grl66` cheat. */
@@ -225,7 +228,11 @@ export const useGameStore = create<GameState>((set, get) => {
       // The game-over act returns to the game-over screen with its score
       // intact; the opening acts start the fresh run.
       if (introMode === "gameover") {
-        if (transition("menu")) set({ ...INITIAL, phase: "gameOver", score, wave });
+        if (transition("menu")) {
+          // Keep the run recorded so re-entering gameOver does not duplicate
+          // the local leaderboard entry (App's auto-save guard).
+          set({ ...INITIAL, phase: "gameOver", score, wave, recordedRun: `${score}:${wave}` });
+        }
         return;
       }
       if (!transition("playing")) return;

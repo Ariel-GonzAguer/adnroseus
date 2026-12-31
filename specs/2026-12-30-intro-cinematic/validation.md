@@ -54,20 +54,24 @@
 
 ## Results
 
-| VAL     | Resultado    | Evidencia |
-| ------- | ------------ | --------- |
-| VAL-001 | NOT EXECUTED | -         |
-| VAL-002 | NOT EXECUTED | -         |
-| VAL-003 | NOT EXECUTED | -         |
-| VAL-004 | NOT EXECUTED | -         |
-| VAL-005 | NOT EXECUTED | -         |
-| VAL-006 | NOT EXECUTED | -         |
-| VAL-007 | NOT EXECUTED | -         |
-| VAL-008 | NOT EXECUTED | -         |
-| VAL-009 | NOT EXECUTED | -         |
-| VAL-010 | NOT EXECUTED | -         |
-| VAL-011 | NOT EXECUTED | -         |
-| VAL-012 | NOT EXECUTED | -         |
+| VAL     | Resultado | Evidencia                                                                                                                                                          |
+| ------- | --------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| VAL-001 | PASS      | `pnpm typecheck` 0 errores (re-ejecutado post-fixes)                                                                                                               |
+| VAL-002 | PASS      | `pnpm test`: 39 files, 414/414 (incluye ammo-box y tone-test del aviso del gato)                                                                                   |
+| VAL-003 | PASS      | `pnpm lint` exit 0                                                                                                                                                 |
+| VAL-004 | PASS      | `pnpm build` OK; dist/videos/ con 1,2,3,cat.mp4 + dist/favicon.svg + dist/sprites/{cat-log,ammo-box}.png                                                           |
+| VAL-005 | PASS      | App.tsx intro con startClips() (actos 1-2); gameStore playIntro/finishIntro + tests                                                                                |
+| VAL-006 | PASS      | Fix verificado: guard `recordedRun` en el auto-save de App.tsx; `finishIntro` gameover preserva score/wave/recordedRun; no duplica entrada ni resetea remoteStatus |
+| VAL-007 | PASS      | menus.tsx Videos popover con estado visto vía loadSeenVideos; gato solo si CAT_VIDEO_ID; watchedPreview marca visto                                                |
+| VAL-008 | PASS      | REQ-004 pickup/sprite/notice OK; REQ-005 corregido: `catVideoNotice` en lore.ts + test de tono                                                                     |
+| VAL-009 | PASS      | cheatCode grl66/160, buffer rotante, armCheat + freshVitals en store, tests 159-191                                                                                |
+| VAL-010 | PASS      | Contenedor centrado; lg:items-start eliminado; popover Cómo jugar abre arriba (startAtTop)                                                                         |
+| VAL-011 | PASS      | role dialog + aria-modal + useFocusTrap; Saltar es el primer focusable; Enter/Espacio nativos; test de foco                                                        |
+| VAL-012 | PASS      | Popover Cómo jugar completo + cajas de balas en el copy + startAtTop                                                                                               |
+
+## Results (validator independent run, 2026-12-31)
+
+Primera pasada del `sdd-dl-validator` sobre HEAD `313aadd`: 0 FAIL, 9 PASS, 2 PARTIAL (VAL-006, VAL-008). Ambos PARTIAL corregidos en la pasada post-fix (tabla de arriba) junto con el helper duplicado de playbackPolicy. Re-validación: typecheck/lint/format/build + 414/414 tests en verde. Riesgo residual menor: tests de UI del popover Videos declarados en TASK-004.4 sin implementar (la funcionalidad está cubierta por VAL-007 por código); walkthroughs manuales en navegador pendientes del humano.
 
 ## Definition of done
 

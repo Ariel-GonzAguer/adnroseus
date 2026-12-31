@@ -129,6 +129,11 @@ El menú principal agrega un botón "Cómo jugar" que abre un popover (patrón M
 
 ## Change log
 
+- 2026-12-31 (corrección post-validación): TASK-004.4 declaraba tests de UI del popover "Videos" que no se implementaron; el test real cubre el servicio `seenVideos`. Corrección registrada, no invalida REQ-003 (la funcionalidad está cubierta por VAL-007 por código). Queda pendiente el test de UI para una pasada posterior.
+- 2026-12-31 (desvío corregido): REQ-005 pedía el copy del gato en `lore.ts`; movido como `catVideoNotice` con test de tono. VAL-008 re-validado PASS.
+- 2026-12-31 (bug corregido): re-entrar a `gameOver` desde el intro re-corria el auto-save y duplicaba la entrada local + reseteaba remoteStatus. Fix: guard `recordedRun` en el store, verificado en VAL-006 PASS.
+- 2026-12-31 (alcance añadido por Ariel): pickup de caja de balas (spawn cada 20 s, cap 6, +30 balas) y popover Cómo jugar que abre arriba (startAtTop). Cubiertos por VAL-012 y tests de ammo.
+
 ## Decisions
 
 - Reproductor único `VideoPlayer` para intro, game over, popover y pickup: una sola implementación accesible (focus trap, Saltar, títulos de acto).

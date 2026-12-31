@@ -50,6 +50,12 @@ export const introClips: readonly IntroClip[] = [
 /** Title of the hidden cat-video secret, shown once discovered. */
 export const catVideoTitle = "El gato del laboratorio";
 
+/** Cat-video notice shown on pickup: field-log style, no player inside. */
+export const catVideoNotice = {
+  title: "Se encontró un video no esperado",
+  body: "Entre los registros del laboratorio hay una grabación que no figura en ninguna bitácora. Quedó guardada en tu lista de videos: podés verla desde el menú principal, cuando quieras.",
+};
+
 /**
  * Picks a closing line for the wave reached. Deterministic, and every line
  * shows up across the first waves so the message rotates as runs vary.

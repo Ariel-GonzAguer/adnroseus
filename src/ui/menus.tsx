@@ -41,14 +41,27 @@ function Dialog({
   children,
   labelledBy,
   wide = false,
+  startAtTop = false,
 }: {
   title: string;
   children: React.ReactNode;
   labelledBy: string;
   /** Widen the dialog on desktop (landing layout). */
   wide?: boolean;
+  /** Scroll the dialog back to the top after mount (long popovers). */
+  startAtTop?: boolean;
 }) {
   const ref = useFocusTrap<HTMLDivElement>(true);
+
+  // The focus trap focuses the last element (Cerrar) for long popovers,
+  // which scrolls the container to the bottom; restore the visual top.
+  // jsdom lacks Element.scrollTo: guard with a feature check.
+  useEffect(() => {
+    if (!startAtTop) return;
+    const el = ref.current;
+    if (typeof el?.scrollTo === "function") el.scrollTo({ top: 0 });
+  }, [startAtTop, ref]);
+
   return (
     <div className="absolute inset-0 z-20 flex items-center justify-center overflow-hidden p-4 sm:p-6">
       <AmbientBackground />
@@ -97,11 +110,18 @@ function MenuPopover({
   labelledBy,
   onClose,
   children,
+  startAtTop = false,
 }: {
   title: string;
   labelledBy: string;
   onClose: () => void;
   children: React.ReactNode;
+  /**
+   * Scrolls the popover content back to the top after mount: the focus trap
+   * focuses the first focusable (the "Cerrar" button at the bottom), which
+   * would otherwise open long popovers scrolled to the end.
+   */
+  startAtTop?: boolean;
 }) {
   // Escape closes the popover; App's global handler owns pause/settings.
   useEffect(() => {
@@ -112,7 +132,7 @@ function MenuPopover({
     return () => window.removeEventListener("keydown", onKeyDown);
   }, [onClose]);
   return (
-    <Dialog title={title} labelledBy={labelledBy}>
+    <Dialog title={title} labelledBy={labelledBy} startAtTop={startAtTop}>
       {children}
       <button type="button" className={secondaryButton} onClick={onClose}>
         Cerrar
@@ -289,6 +309,7 @@ export function StartMenu({ onOpenSettings }: MenuProps) {
           title="Cómo jugar"
           labelledBy="howto-popover-title"
           onClose={() => setPopover(null)}
+          startAtTop
         >
           <p id="howto-popover-title" className="font-display text-2xl text-bio-300">
             Cómo jugar
@@ -325,6 +346,10 @@ export function StartMenu({ onOpenSettings }: MenuProps) {
                 <li>
                   El gato naranja cura 30 de vida al tocarlo; aparece cada tanto y también lo
                   encontrás como secreto.
+                </li>
+                <li>
+                  Las cajas de balas reponen munición: aparece una cada 20 segundos y puede haber
+                  hasta 6 a la vez en el mapa.
                 </li>
                 <li>
                   Las bitácoras de campo suman contexto y datos reales; quedan guardadas en tu

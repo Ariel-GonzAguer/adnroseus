@@ -7,7 +7,7 @@
  */
 import { useEffect, useRef, useState } from "react";
 import { useFocusTrap } from "./FocusTrap";
-import { useSettingsStore } from "../stores/settingsStore";
+import { manualPlayback } from "./playbackPolicy";
 
 /** One playable clip handed to the player. */
 export interface PlayerClip {
@@ -21,26 +21,6 @@ export interface PlayerClip {
 
 /** Reduced-motion / manual-playback UI copy. */
 const MANUAL_HINT = "Reproducción manual (movimiento reducido o pantalla táctil).";
-
-/**
- * Whether the environment should not autoplay videos: reduced motion is on
- * or the device is touch-only (mobile browsers block autoplay with sound).
- *
- * @returns True when the player must offer a play button instead.
- *
- * @example
- * ```ts
- * manualPlayback() // true on phones
- * ```
- */
-export function manualPlayback(): boolean {
-  const reduceMotion = useSettingsStore.getState().reduceMotion;
-  const touch =
-    typeof window !== "undefined" &&
-    typeof window.matchMedia === "function" &&
-    window.matchMedia("(pointer: coarse)").matches;
-  return reduceMotion || touch;
-}
 
 /**
  * Full-screen video player dialog.

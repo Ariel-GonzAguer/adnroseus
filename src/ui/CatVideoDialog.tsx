@@ -8,6 +8,7 @@
 import { useFocusTrap } from "./FocusTrap";
 import { useCatVideoStore } from "../stores/catVideoStore";
 import { useGameStore } from "../stores/gameStore";
+import { catVideoNotice } from "../content/lore";
 
 /** Shared button style (matches the secondary button of menus.tsx). */
 const secondaryButton =
@@ -21,6 +22,7 @@ const membraneFrame =
  * Pickup notice rendered over the frozen game while the cat-video secret is
  * open. Renders nothing until the pickup is touched; closing resumes the
  * game (keyboard included: same single dialog pattern as the field logs).
+ * Copy comes from `src/content/lore.ts` (catVideoNotice).
  *
  * @example
  * ```tsx
@@ -53,12 +55,9 @@ export function CatVideoDialog() {
         className={`${membraneFrame} flex max-h-full w-full max-w-md flex-col items-center gap-4 overflow-y-auto p-8`}
       >
         <p id="cat-video-title" data-testid="cat-video-title" className="font-bold text-zinc-100">
-          Se encontró un video no esperado
+          {catVideoNotice.title}
         </p>
-        <p className="text-sm leading-relaxed text-zinc-100">
-          Entre los registros del laboratorio hay una grabación que no figura en ninguna bitácora.
-          Quedó guardada en tu lista de videos: podés verla desde el menú principal, cuando quieras.
-        </p>
+        <p className="text-sm leading-relaxed text-zinc-100">{catVideoNotice.body}</p>
         <button type="button" className={secondaryButton} onClick={closeDialog}>
           Seguir
         </button>

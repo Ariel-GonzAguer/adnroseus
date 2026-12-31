@@ -4,7 +4,8 @@
  */
 import { render, screen, fireEvent, waitFor } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
-import { VideoPlayer, type PlayerClip, manualPlayback } from "./VideoPlayer";
+import { VideoPlayer, type PlayerClip } from "./VideoPlayer";
+import { manualPlayback } from "./playbackPolicy";
 import { useSettingsStore } from "../stores/settingsStore";
 
 const clips: PlayerClip[] = [

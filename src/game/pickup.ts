@@ -13,6 +13,12 @@ export const CAT_PICKUP_RADIUS = 0.6;
 export const CAT_HEAL_AMOUNT = 30;
 /** Grid units: contact radius for collecting a climate field log. */
 export const LOG_PICKUP_RADIUS = 0.6;
+/** Seconds between ammo box spawns (independent of other pickups). */
+export const AMMO_SPAWN_INTERVAL = 20;
+/** Maximum ammo boxes on the map at the same time. */
+export const AMMO_MAX_ACTIVE = 6;
+/** Rounds restored when an ammo box is collected. */
+export const AMMO_REFILL_AMOUNT = 30;
 
 /**
  * Whether a new cat should spawn now.
@@ -30,6 +36,34 @@ export const LOG_PICKUP_RADIUS = 0.6;
  */
 export function shouldSpawnCat(now: number, lastSpawnAt: number, interval: number): boolean {
   return now - lastSpawnAt >= interval;
+}
+
+/**
+ * Whether a new ammo box should spawn now: the interval elapsed and the map
+ * still has room under the cap.
+ *
+ * @param now current engine time (ms)
+ * @param lastSpawnAt time of the last spawn attempt (ms)
+ * @param interval spawn interval in ms
+ * @param activeCount ammo boxes currently on the map
+ * @param maxActive maximum simultaneous ammo boxes
+ * @returns true when a new box is due and allowed
+ *
+ * @example
+ * ```ts
+ * shouldSpawnAmmo(21000, 0, 20000, 3, 6) // true
+ * shouldSpawnAmmo(21000, 0, 20000, 6, 6) // false: cap reached
+ * shouldSpawnAmmo(15000, 0, 20000, 0, 6) // false: too soon
+ * ```
+ */
+export function shouldSpawnAmmo(
+  now: number,
+  lastSpawnAt: number,
+  interval: number,
+  activeCount: number,
+  maxActive: number,
+): boolean {
+  return now - lastSpawnAt >= interval && activeCount < maxActive;
 }
 
 /**

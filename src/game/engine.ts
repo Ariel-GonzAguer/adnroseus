@@ -11,12 +11,16 @@ import { useSettingsStore } from "../stores/settingsStore";
 import { RenderScene, type SpriteDraw } from "./render";
 import { damageFeedback } from "./combatFeedback";
 import {
+  AMMO_MAX_ACTIVE,
+  AMMO_REFILL_AMOUNT,
+  AMMO_SPAWN_INTERVAL,
   CAT_HEAL_AMOUNT,
   CAT_PICKUP_RADIUS,
   CAT_SPAWN_INTERVAL,
   LOG_PICKUP_RADIUS,
   pickupSpots,
   randomWalkablePoint,
+  shouldSpawnAmmo,
   shouldSpawnCat,
 } from "./pickup";
 import { CLIMATE_LOGS } from "../content/climateLogs";
@@ -177,6 +181,7 @@ export const SPRITE_MANIFEST: Array<{ key: string; file: string }> = [
   { key: "anemone", file: "anemone.png" },
   { key: "field-log", file: "field-log.png" },
   { key: "cat-log", file: "cat-log.png" },
+  { key: "ammo-box", file: "ammo-box.png" },
 ];
 
 /**
@@ -212,6 +217,10 @@ export class GameScene extends Phaser.Scene {
     pos: { x: -1, y: -1 },
     active: false,
   };
+  /** Ammo boxes currently on the map (capped, one spawns every 20 s). */
+  private ammoBoxes: Array<{ pos: { x: number; y: number } }> = [];
+  /** Engine time (ms) of the last ammo spawn attempt. */
+  private lastAmmoSpawnAt = 0;
   /** Store subscription that toggles the Phaser keyboard (see create). */
   private unsubscribeKeyboard: (() => void) | null = null;
 
@@ -254,6 +263,7 @@ export class GameScene extends Phaser.Scene {
     store.setWave(this.manager.wave);
     this.spawnClimateLogs();
     this.spawnCatVideo();
+    this.ammoBoxes = [];
     // Phaser owns WASD/Space only while really playing (see keyboardEnabled):
     // typing in the game-over input or reading a field log gets the keys back.
     const keyboard = this.input.keyboard;
@@ -290,6 +300,7 @@ export class GameScene extends Phaser.Scene {
     this.updateCat();
     this.updateClimateLogs();
     this.updateCatVideo();
+    this.updateAmmoBoxes(delta);
     this.pushMutations();
     this.draw();
   }
@@ -348,6 +359,38 @@ export class GameScene extends Phaser.Scene {
     this.catVideo = { pos: { x: -1, y: -1 }, active: false };
     useCatVideoStore.getState().discover();
     useGameStore.getState().setReadingLog(true);
+  }
+
+  /**
+   * Ammo-box pickup: one spawns at a random walkable tile every 20 seconds
+   * while there is room under the cap (6 at once); collecting one refills
+   * the player's ammo.
+   */
+  private updateAmmoBoxes(delta: number): void {
+    void delta;
+    if (
+      shouldSpawnAmmo(
+        this.now,
+        this.lastAmmoSpawnAt,
+        AMMO_SPAWN_INTERVAL * 1000,
+        this.ammoBoxes.length,
+        AMMO_MAX_ACTIVE,
+      )
+    ) {
+      const p = randomWalkablePoint(
+        (c, r) => this.map[r]?.[c] === 0,
+        this.map.length,
+        this.map[0]?.length ?? 0,
+      );
+      if (p.x >= 0) this.ammoBoxes.push({ pos: p });
+      this.lastAmmoSpawnAt = this.now;
+    }
+    for (let i = this.ammoBoxes.length - 1; i >= 0; i--) {
+      const box = this.ammoBoxes[i];
+      if (distance(box.pos, this.player.pos) > LOG_PICKUP_RADIUS) continue;
+      this.ammoBoxes.splice(i, 1);
+      useGameStore.getState().addAmmo(AMMO_REFILL_AMOUNT);
+    }
   }
 
   /**
@@ -524,6 +567,20 @@ export class GameScene extends Phaser.Scene {
         size: 0.42,
         anchor: "floor",
         ...(this.textures.exists("cat-log") ? { tex: "cat-log" } : {}),
+      });
+    }
+    // Ammo boxes: cyan crates on the floor, slightly larger than the logs so
+    // they read as pickups with content.
+    for (const box of this.ammoBoxes) {
+      const dist = distance(box.pos, this.player.pos);
+      sprites.push({
+        angleOffset: angleOffset(this.player.dir, this.player.pos, box.pos),
+        dist,
+        color: 0x67e8f9,
+        alpha: Math.min(1, 1.2 - dist / 12),
+        size: 0.46,
+        anchor: "floor",
+        ...(this.textures.exists("ammo-box") ? { tex: "ammo-box" } : {}),
       });
     }
     this.worldRenderer.drawWorld(this.player, sprites, {

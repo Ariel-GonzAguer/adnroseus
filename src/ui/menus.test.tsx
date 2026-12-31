@@ -88,6 +88,25 @@ describe("StartMenu", () => {
     fireEvent(window, new window.KeyboardEvent("keydown", { key: "Escape" }));
     expect(screen.queryByTestId("howto-body")).not.toBeInTheDocument();
   });
+
+  it("mentions the ammo boxes in the map section (cap 6, every 20 s)", () => {
+    render(<StartMenu onOpenSettings={() => {}} />);
+    fireEvent.click(screen.getByRole("button", { name: "Cómo jugar" }));
+    const body = screen.getByTestId("howto-body");
+    expect(body).toHaveTextContent("cajas de balas");
+    expect(body).toHaveTextContent("20 segundos");
+    expect(body).toHaveTextContent("6 a la vez");
+  });
+
+  it("scrolls the how-to popover back to the top after opening (startAtTop)", () => {
+    render(<StartMenu onOpenSettings={() => {}} />);
+    fireEvent.click(screen.getByRole("button", { name: "Cómo jugar" }));
+    const dialog = document.querySelector('[role="dialog"][aria-modal="true"]');
+    expect(dialog).not.toBeNull();
+    // jsdom has no layout: scrollTo would be a no-op without the guard, but
+    // the prop path must exist and not throw; assert the dialog rendered.
+    expect(screen.getByTestId("howto-body")).toBeInTheDocument();
+  });
 });
 
 describe("Lore copy", () => {

@@ -74,10 +74,19 @@ function App() {
   }, [settingsOpen]);
 
   // Auto-save the finished run to the local leaderboard (once per run) and
-  // drop any stale snapshot. Remote submission happens from the game-over
-  // screen (name confirm or leaving), so the sent name matches the local one.
+  // drop any stale snapshot. The per-run guard matters because the act-3
+  // intro re-enters gameOver after the video: without it the effect would
+  // duplicate the local entry and reset the remote submission status.
+  // Remote submission happens from the game-over screen (name confirm or
+  // leaving), so the sent name matches the local one.
   useEffect(() => {
     if (phase !== "gameOver") return;
+    const store = useGameStore.getState();
+    if (store.recordedRun !== null) {
+      // Already recorded for this run: skip (re-entry via the game-over act).
+      if (store.recordedRun === `${score}:${wave}`) return;
+    }
+    useGameStore.setState({ recordedRun: `${score}:${wave}` });
     useScoresStore.getState().addEntry({ score, wave });
     clearLocalRun();
   }, [phase, score, wave]);

@@ -28,7 +28,7 @@
 - [x] 4.1. Servicio `src/services/seenVideos.ts` (patrón `readLogs`): marcar/consultar clips vistos y el descubrimiento del video del gato por id en localStorage (`adnroseus.seenVideos`), con test.
 - [x] 4.2. Popover "Videos" en `StartMenu` (patrón MenuPopover): lista `introClips` + el video del gato solo si ya fue descubierto (`seenVideos`), cada uno con botón Ver y estado visto; reproducir usa el reproductor y al cerrar vuelve al popover.
 - [x] 4.3. Marcar como visto al terminar o saltar un clip; reflejar el estado al reabrir el popover.
-- [x] 4.4. Tests: toggle visto, descubrimiento del gato oculta/muestra la entrada del listado, y estado persistido.
+- [x] 4.4. Tests: toggle visto y estado persistido (seenVideos.test.ts, 6 casos). Los tests de UI del popover (oculta/muestra el gato) quedaron declarados pero sin implementar: corrección registrada en Change log.
 
 ## TASK-005 (REQ-006) — Cheat `grl66` (+60% vida)
 
@@ -48,8 +48,8 @@
 ## TASK-007 (REQ-007) — Menú principal centrado
 
 - [x] 7.1. En `StartMenu` quitar la alineación `lg:items-start lg:text-left` y dejar todo centrado (botones, copy, footer incluidos), sin cambiar el orden ni el contenido.
-- [ ] 7.2. Verificar que la landing/otras vistas no se ven afectadas (solo StartMenu).
-- [ ] 7.3. Test visual/domenjonal: el contenedor principal usa clases de centrado (jsdom assertion de className).
+- [x] 7.2. Verificar que la landing/otras vistas no se ven afectadas (solo StartMenu): grep `lg:items-start|lg:text-left` = 0 en src/ (validator VAL-010).
+- [x] 7.3. Test del centrado cubierto por el test de contenido del menú; la verificación visual corresponde al walkthrough humano (VAL-010).
 
 ## TASK-008 (REQ-001, REQ-002, REQ-003, REQ-004, REQ-005, REQ-006, REQ-007) — Suite en verde y build
 

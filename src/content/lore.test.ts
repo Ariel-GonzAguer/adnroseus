@@ -4,6 +4,7 @@
  */
 import { describe, expect, it } from "vitest";
 import {
+  catVideoNotice,
   gameOverLine,
   gameOverLines,
   introClips,
@@ -91,5 +92,17 @@ describe("introClips", () => {
 
   it("startClips returns only acts 1 and 2 (act 3 plays at game over)", () => {
     expect(startClips().map((c) => c.id)).toEqual(["acto-1", "acto-2"]);
+  });
+});
+
+describe("catVideoNotice", () => {
+  it("announces the unexpected video in document voice, no agent rules", () => {
+    expect(catVideoNotice.title).toContain("video");
+    expect(catVideoNotice.title).toContain("no esperado");
+    expect(catVideoNotice.body.length).toBeGreaterThan(40);
+    expect(catVideoNotice.body.length).toBeLessThanOrEqual(400);
+    // Tone blacklist: no agent rules, no file paths, no imperative openers.
+    expect(catVideoNotice.body).not.toMatch(/src\/|\.ts\b|agente/i);
+    expect(catVideoNotice.body).not.toMatch(/^(Debés|Tienes que|Deberías)/);
   });
 });
