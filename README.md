@@ -4,6 +4,11 @@ Shooter en primera persona con estética retro abisal, jugable en el navegador (
 
 Jugalo en https://adnroseus.gatorojolab.com
 
+> **Primera versión completa** (0.11.0): intro cinematic con videos, video
+> secreto del gato, bitácoras coleccionables con datos reales, medidor de
+> estrés oceánico, leaderboard global y accesibilidad WCAG 2.2 AA. Las 11
+> fases del roadmap están cerradas.
+
 ## Cómo se juega
 
 - **Desktop**: `WASD` o flechas para moverte, mouse para girar la vista, click para disparar, `Esc` para pausa.

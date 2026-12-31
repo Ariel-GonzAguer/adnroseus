@@ -34,3 +34,11 @@ El ejercicio `mysterious-organism` es lógica pura sin UI. Este producto lo conv
 - Texturas 3D reales o motor 3D (solo raycasting 2.5D).
 - Niveles editoriales o generación procedural de mapas complejos (mapas fijos por fase).
 - Móvil como plataforma de lanzamiento prioritario (es soporte, no el target principal).
+
+## Estado de la primera versión
+
+**COMPLETA.** El MVP y las 11 fases del roadmap (incluida la intro cinematic con
+los videos generados por Ariel, el video secreto del gato y el ecosistema de
+colecciones: bitácoras, cajas de balas, gato de curación) están desplegados en
+producción desde la 0.11.0 (smoke verificado por Ariel el 2026-12-31). Cualquier
+trabajo futuro arranca como una nueva fase o un nuevo documento de alcance.

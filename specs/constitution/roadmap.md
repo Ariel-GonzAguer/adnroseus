@@ -82,3 +82,10 @@
 - [x] El estrés climático acelera la mutación de los organismos (más mutaciones por oleada, con tope).
 - [x] Bitácoras de campo coleccionables con datos reales y fuentes citadas (NOAA PMEL, IPCC SR15, etc.).
 - [x] Copy narrativo en landing y game over; sin tono predicador ni culpar al jugador.
+
+---
+
+**Estado del juego: PRIMERA VERSIÓN COMPLETA.** Las 11 fases del roadmap están
+cerradas y desplegadas en producción (0.11.0, smoke verificado por Ariel el
+2026-12-31). Fases futuras, si las hubiera, se planificarán en una nueva tanda
+de este documento.
