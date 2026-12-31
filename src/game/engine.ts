@@ -337,13 +337,14 @@ export class GameScene extends Phaser.Scene {
 
   /**
    * Collects the cat-video pickup on contact: marks the secret discovered
-   * (once per browser, counts as a rescued cat) and opens its dialog,
-   * freezing the game like a field log.
+   * (once per browser, counts as a rescued cat), heals like the ginger cat
+   * does, and opens the "unexpected video" notice, freezing the game.
    */
   private updateCatVideo(): void {
     if (!this.catVideo.active) return;
     if (distance(this.catVideo.pos, this.player.pos) > LOG_PICKUP_RADIUS) return;
     this.catVideo = { pos: { x: -1, y: -1 }, active: false };
+    useGameStore.getState().heal(CAT_HEAL_AMOUNT);
     useCatVideoStore.getState().discover();
     useGameStore.getState().setReadingLog(true);
   }
