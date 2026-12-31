@@ -25,10 +25,10 @@ export const premiseLong = [
 
 /** Closing lines for the game-over screen, picked by the wave reached. */
 export const gameOverLines: readonly string[] = [
-  "El fondo resiste. Sanguis roseus vuelve a los vents, por ahora.",
-  "Brote contenido: la vida marina respira un turno más.",
-  "La barrera aguanta. Todavía no llega a la costa.",
-  "Otra oleada frenada en el arrecife. El océano sigue siendo océano.",
+  "El fondo cede. Sanguis roseus avanza hacia la superficie.",
+  "El arrecife no alcanzó: la marea rosa sigue creciendo.",
+  "La barrera se rompe: cada vez falta menos para la costa.",
+  "El océano retrocede. La colonia gana terreno por minutos.",
 ];
 
 /** One intro clip: the video file and the act title shown over it. */
